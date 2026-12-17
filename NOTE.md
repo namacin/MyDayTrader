@@ -17,7 +17,7 @@
 - 이름 정리: 코드 주석·문서·소켓 주소의 MyDashboard(2) 를 MyOrganizer 로 바꿈.
 
 ## 진행 중 (중간에 멈춘 곳)
-- 없음. MyOrganizer 이름 정리는 `develop`에 커밋했다. `main` 머지와 push 는 아직 하지 않았다(`main`은 `af527ef`까지 push 됨).
+- 없음. MyOrganizer 이름 정리(`develop`)까지 `main`에 머지하고 `develop`·`main`을 GitHub(`origin`)로 push 했다.
 
 ## 다음에 할 일 (우선순위 순)
 1. 장중에 실제 게이트웨이(토스)에 붙여 시세 표의 칸과 `잘못 온 시세 0`을 확인.
