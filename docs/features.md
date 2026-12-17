@@ -8,7 +8,7 @@
 | 번호 | 기능 | 상태 | 코드 |
 | --- | --- | --- | --- |
 | 2 | MyZeroMQ 규격(버전 1)의 소비자(C): 종목 구독·교체, 시세 집계 | 구현됨(실제 증권사 시세로는 미확인) | `src/mydaytrader/consumer.py` |
-| 3 | MyDashboard2 모듈 연결, 페이지와 부품 | 구현됨(대시보드 화면으로는 미확인) | `src/mydaytrader/dashlink.py`, `dashboard.toml` |
+| 3 | MyOrganizer 모듈 연결, 페이지와 부품 | 구현됨(대시보드 화면으로는 미확인) | `src/mydaytrader/dashlink.py`, `dashboard.toml` |
 | 4 | 명령줄 실행, 로그 파일 | 구현됨 | `src/mydaytrader/consumer.py`의 `main` |
 | 5 | 증권사 연동(`mybrokers`) | 의존성만 추가, 코드에서 쓰지 않음 | `pyproject.toml` |
 | - | 매매 로직 | 없음 | - |
@@ -79,7 +79,7 @@ P가 밀어 주는 시세는 `re`가 없는 `data`다. `body.topic`은 `trade`(�
 | 기본 ipc 폴더가 다른 사용자 소유 | 시작하지 않고 종료 코드 1 |
 | `SIGINT`·`SIGTERM` | `stop` 명령과 같은 순서로 끝난다(구독 해지 → `stopped` 보고 → 소켓 닫기) |
 
-## 3. MyDashboard2 모듈 연결
+## 3. MyOrganizer 모듈 연결
 
 규격은 대시보드 저장소의 `docs/module-guide.md` 4.1절(ZeroMQ)이다. `--dashboard dashboard.toml`을 줄 때만 켜진다.
 2절의 D 연결(`d.ipc`)과는 별개의 통로다.
@@ -87,7 +87,7 @@ P가 밀어 주는 시세는 `re`가 없는 `data`다. `body.topic`은 `trade`(�
 | 항목 | 동작 |
 | --- | --- |
 | 등록 | `dashboard.toml`: id `mydaytrader`, 이름 "데이트레이딩", 실행 명령 `uv run --no-active mydaytrader --dashboard dashboard.toml`, `standard_commands = true`(시작·정지 버튼) |
-| 소켓 | `[link]`의 `pub`(PUB)와 `control`(REP)을 bind 한다. 주소는 `/tmp/mydashboard-mydaytrader-{pub,control}.sock`. 실행할 때마다 남아 있던 소켓 파일을 지우고 새로 만든다 |
+| 소켓 | `[link]`의 `pub`(PUB)와 `control`(REP)을 bind 한다. 주소는 `/tmp/myorganizer-mydaytrader-{pub,control}.sock`. 실행할 때마다 남아 있던 소켓 파일을 지우고 새로 만든다 |
 | 상태 발행 | 1초마다, 그리고 명령을 처리한 직후 `status`와 페이지 데이터(3.1절)를 발행한다 |
 | 상태값 | C의 `running` → `running`("종목을 구독해 시세를 받고 있어요"), `paused` → `idle`("종목 교체를 멈췄어요"), 그 밖 → `idle` |
 | 숫자(`metrics`) | 구독 종목, 받은 시세, 잘못 온 시세 |
@@ -122,7 +122,7 @@ P가 밀어 주는 시세는 `re`가 없는 `data`다. `body.topic`은 `trade`(�
 | `--interval` | `10.0` | 종목 하나를 바꾸는 주기(초) |
 | `--ipc-dir` | `$MYZEROMQ_IPC_DIR` 또는 `/tmp/myzeromq-<uid>` | ipc 소켓 폴더. 게이트웨이·D와 같아야 한다 |
 | `--log-dir` | `runtime` | 로그 폴더. 파일 이름은 `mydaytrader-<id>.log` |
-| `--dashboard` | 없음 | MyDashboard2 등록 파일. 주면 3절의 연결을 켠다. 파일을 못 읽으면 종료 코드 1 |
+| `--dashboard` | 없음 | MyOrganizer 등록 파일. 주면 3절의 연결을 켠다. 파일을 못 읽으면 종료 코드 1 |
 
 로그는 화면과 로그 파일에 함께 남는다(`runtime/`은 Git 에 넣지 않는다).
 
