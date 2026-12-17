@@ -6,6 +6,7 @@ MyZeroMQ 규격의 D 연결(consumer.py 의 d 소켓)과는 별개다. 이쪽은
 
 import asyncio
 import json
+from pathlib import Path
 
 import zmq
 
@@ -52,6 +53,10 @@ async def serve(node, link: dict, interval: float = 1.0) -> None:
 
     소켓을 node.ctx 로 만들어서 노드가 끝날 때 함께 닫힌다.
     """
+    for address in (link["pub"], link["control"]):
+        # 실행할 때마다 소켓 파일을 새로 만든다: 지난 실행이 강제로 죽어 남긴 파일을 지우고 bind 한다(ipc 주소일 때만)
+        if address.startswith("ipc://"):
+            Path(address.removeprefix("ipc://")).unlink(missing_ok=True)
     pub = node.ctx.socket(zmq.PUB)
     pub.bind(link["pub"])
     rep = node.ctx.socket(zmq.REP)

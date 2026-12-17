@@ -1,5 +1,17 @@
 # 작업 상태
 
+## 2026-12-17 대시보드 소켓 주소 변경과 소켓 파일 새로 만들기(`develop`)
+
+- 완료 범위: `dashboard.toml`의 ZeroMQ 주소를 `mydashboard2-…`에서 `mydashboard-…`로 바꿨다. `--dashboard`로 뜰 때마다 그 주소의 소켓 파일을 지우고 새로 만든다.
+- 변경 파일: `dashboard.toml`(`[link]`의 `pub`·`control`), `src/mydaytrader/dashlink.py`(`serve`: bind 전에 ipc 소켓 파일 삭제),
+  `tests/test_dashlink.py`(남은 파일 위에 띄우기), `docs/features.md`(3절), `NOTE.md`, 이 문서.
+- 실행 흐름: `dashlink.serve`가 `pub`·`control` 주소가 `ipc://`면 그 경로의 파일을 지운 뒤 bind 한다. `tcp://` 주소는 건드리지 않는다.
+- 검증 결과: 테스트 11개 OK(소켓 자리에 일반 파일을 미리 둔 채로 뜨는지 포함), pyflakes 출력 없음.
+  임시 경로로 실제 프로세스를 띄워 확인: 일반 파일이 있던 자리에 소켓이 생김 → `kill -9` 뒤 파일이 남음 → 다시 띄우면 새 파일(inode 가 바뀜)로 뜸.
+- 미완료 항목: 떠 있는 대시보드에는 "설정 다시 읽기"를 눌러야 새 주소가 반영된다. 화면으로는 보지 못했다.
+- 알려진 위험: 같은 주소로 하나가 떠 있는데 또 띄우면, 나중 것이 소켓 파일을 지우고 새로 만들어 먼저 뜬 것은 대시보드에서 끊긴다(전에도 나중 것이 주소를 빼앗았다).
+  정상 종료해도 소켓 파일은 남는다(다음 실행 때 지워진다). 옛 주소의 파일 `/tmp/mydashboard2-mydaytrader-*.sock`은 지우지 않았다.
+
 ## 2026-12-17 프로젝트 규칙과 develop 브랜치
 
 - 완료 범위: `PROJECT-RULES.md`를 만들었다(저장소 구성, 함께 갱신할 문서, 브랜치 표, 폴더 구조, 테스트·검증 명령). `develop` 브랜치를 만들었다.
