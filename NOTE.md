@@ -16,7 +16,7 @@
 - 대시보드 소켓 주소를 `mydashboard-mydaytrader-*.sock`으로 바꾸고, 실행할 때마다 소켓 파일을 지우고 새로 만들게 함(`dashlink.serve`).
 
 ## 진행 중 (중간에 멈춘 곳)
-- 없음. 소켓 주소 변경은 `develop`에 커밋했다. `main` 머지와 push 는 아직 하지 않았다(`main`은 `3498ebb`까지 push 됨).
+- 없음. 소켓 주소 변경(`develop`)까지 `main`에 머지하고 `develop`·`main`을 GitHub(`origin`)로 push 했다.
 
 ## 다음에 할 일 (우선순위 순)
 1. 장중에 실제 게이트웨이(토스)에 붙여 시세 표의 칸과 `잘못 온 시세 0`을 확인.
