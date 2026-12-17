@@ -32,10 +32,11 @@ P와 D는 따로 띄운다(예: MyZeroMQ 저장소의 `uv run myzeromq d`, `uv r
 
 | 대시보드에서 | 일어나는 일 |
 | --- | --- |
-| 실행 | `uv run mydaytrader --dashboard dashboard.toml`을 띄운다 |
+| 실행 | `uv run --no-active mydaytrader --dashboard dashboard.toml`을 띄운다 |
 | 정지 / 시작 | 프로세스는 그대로 두고 P로 보내는 요청만 멈춘다 / 다시 보낸다(C의 `paused` / `running`) |
 | 종료 | `SIGTERM`. D에 `stopped`를 보고하고 끝난다 |
 | 상태 표시 | 1초마다 상태와 숫자 셋(요청·수신·오류)을 발행한다 |
+| 서브메뉴 "수신 현황" | 숫자 카드 넷(보낸 요청·받은 데이터·오류 응답·시간 초과)과 마지막으로 받은 데이터 표 |
 
 MyZeroMQ 의 D 연결(`d.ipc`)과는 별개의 통로다. 대시보드에는 모듈(`mydaytrader`)과 노드(`c.daytrader`) 양쪽으로 보인다.
 
@@ -45,8 +46,8 @@ MyZeroMQ 의 D 연결(`d.ipc`)과는 별개의 통로다. 대시보드에는 모
 src/mydaytrader/
 ├─ __init__.py    진입점(main)
 ├─ consumer.py    C: 소켓 두 개(P용·D용), 데이터 요청·수신, 상태 보고, 제어 처리, 명령줄
-└─ dashlink.py    MyDashboard2 모듈 연결: 상태 발행(PUB), start·stop 명령(REP)
-dashboard.toml           MyDashboard2 등록 파일(id, 실행 명령, 소켓 주소)
+└─ dashlink.py    MyDashboard2 모듈 연결: 상태·페이지 데이터 발행(PUB), start·stop 명령(REP)
+dashboard.toml           MyDashboard2 등록 파일(id, 실행 명령, 소켓 주소, 페이지와 부품)
 tests/test_consumer.py   가짜 P·D를 임시 ipc 폴더에 띄워 데이터·상태·제어 확인
 tests/test_dashlink.py   대시보드 쪽 소켓(SUB·REQ)으로 상태 발행과 명령 확인
 docs/guide-c.md          C 구현 안내서(MyZeroMQ 저장소에서 복사. 원본은 그쪽 docs/protocol.md)

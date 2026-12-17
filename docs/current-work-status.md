@@ -1,5 +1,20 @@
 # 작업 상태
 
+## 2026-12-17 MyDashboard2 페이지와 부품
+
+- 완료 범위: MyDashboard2 모듈에 서브메뉴 "수신 현황"(`/m/mydaytrader/data`)과 부품 셋(숫자 카드, 마지막으로 받은 데이터 표, 안내 문구)을 넣었다.
+  실행 명령에 `--no-active`를 더했다(대시보드가 띄울 때마다 로그에 찍히던 uv 의 `VIRTUAL_ENV` 경고를 없앤다).
+- 변경 파일: `dashboard.toml`(`[[pages]]`·`[[pages.parts]]`, `command`), `src/mydaytrader/dashlink.py`(`data()`, `serve`의 발행),
+  `tests/test_dashlink.py`(`test_page_data`), `docs/features.md`(3.1절), `README.md`, `NOTE.md`. `consumer.py`는 바꾸지 않았다.
+- 실행 흐름: `dashlink.serve`가 1초마다(그리고 명령 직후) `status`에 이어 `data()`의 주제마다 `data.<주제>`를 발행한다.
+  `summary`는 `Consumer.counters`에서, `last`는 `Consumer.last`에서 만든다. 받은 데이터가 없으면 `last`는 발행하지 않는다.
+- 검증 결과:
+  - `uv run python -X utf8 -m unittest discover -s tests`: 9개 OK. `uvx pyflakes src tests`: 출력 없음.
+  - MyDashboard2 의 실제 코드(`load_module`·`ZmqLink`·`parts.as_rows`)로 확인: 이 폴더의 `dashboard.toml`에서 페이지 `data`와 부품 셋이 읽힌다.
+    임시 경로 복사본과 시험용 샘플 P로 실행 → `summary`·`last` 수신, `last`가 이름-값 표 4줄로 읽힘, 로그에 `VIRTUAL_ENV` 경고 없음.
+- 미완료 항목: 브라우저 화면(모양, 서브메뉴)은 보지 못했다. 떠 있는 대시보드(8810)에는 "설정 다시 읽기"를 눌러야 반영된다.
+- 알려진 위험: 없음(대시보드로 가는 발행이 1초에 메시지 1개에서 3개로 늘었다).
+
 ## 2026-12-17 기능 목록 문서
 
 - 완료 범위: 지금 구현된 기능을 `docs/features.md`에 정리했다. `CLAUDE.md` 4절에 이 문서를 함께 갱신할 문서로 더했다. 코드는 바꾸지 않았다.

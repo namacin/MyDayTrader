@@ -60,6 +60,32 @@ class DashlinkTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue((await self.command(b'{"cmd": "start"}'))["ok"])
         await self.state("running")
 
+    async def data(self, topic: str) -> object:
+        """주제 topic 의 data 가 나올 때까지 받는다."""
+
+        async def wait() -> object:
+            while True:
+                name, raw = await self.sub.recv_multipart()
+                msg = json.loads(raw)
+                if name == f"data.{topic}".encode():
+                    self.assertEqual((msg["type"], msg["topic"]), ("data", topic))
+                    return msg["data"]
+
+        return await asyncio.wait_for(wait(), 3)
+
+    async def test_page_data(self):
+        # 숫자 카드는 객체 하나. P가 없으니 받은 데이터는 0이다
+        summary = await self.data("summary")
+        self.assertEqual(set(summary), {"보낸 요청", "받은 데이터", "오류 응답", "시간 초과"})
+        self.assertEqual(summary["받은 데이터"], 0)
+        # 받은 data 가 생기면 last 주제가 나온다. ts 가 숫자가 아니어도 죽지 않는다
+        self.p.last = {"ts": "x", "body": {"topic": "time", "seq": 7, "payload": {"now": "가"}}}
+        last = await self.data("last")
+        self.assertEqual(last, {"topic": "time", "seq": 7, "P가 보낸 시각": "", "내용": '{"now": "가"}'})
+        self.p.last = {"ts": 0, "body": {}}
+        await asyncio.sleep(0.15)
+        self.assertRegex((await self.data("last"))["P가 보낸 시각"], r"^\d\d:\d\d:\d\d$")
+
     async def test_bad_commands_still_get_a_reply(self):
         # REP 는 답하지 않으면 다음 요청을 못 받는다. 모르는 명령과 깨진 JSON 뒤에도 명령이 통해야 한다
         self.assertFalse((await self.command(b'{"cmd": "reset"}'))["ok"])

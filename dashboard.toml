@@ -5,9 +5,28 @@ name = "데이트레이딩"
 description = "MyZeroMQ 규격의 소비자(C). 지금은 P에 데이터를 요청해 받는 뼈대만 있다"
 icon = "trending_up"
 # 이 폴더를 현재 폴더로 해서 실행된다. --dashboard 로 아래 [link] 주소를 읽어 연다.
-command = ["uv", "run", "mydaytrader", "--dashboard", "dashboard.toml"]
+# --no-active: 대시보드가 물려준 VIRTUAL_ENV(대시보드의 .venv)를 보지 않게 한다. 없으면 uv 가 실행할 때마다 경고를 로그에 찍는다.
+command = ["uv", "run", "--no-active", "mydaytrader", "--dashboard", "dashboard.toml"]
 
 [link]
 kind = "zmq"
 pub = "ipc:///tmp/mydashboard2-mydaytrader-pub.sock"           # 이 프로그램이 PUB 로 bind(상태 발행)
 control = "ipc:///tmp/mydashboard2-mydaytrader-control.sock"   # 이 프로그램이 REP 로 bind(start·stop 명령)
+
+[[pages]]                               # 서브메뉴 "수신 현황" (/m/mydaytrader/data)
+id = "data"
+title = "수신 현황"
+icon = "download"
+
+[[pages.parts]]                         # 부품은 적은 순서대로 나온다. topic 이름은 dashlink.py 의 data() 와 같아야 한다
+kind = "cards"                          # 큰 숫자: {"보낸 요청": 12, "받은 데이터": 11, "오류 응답": 1, "시간 초과": 0}
+topic = "summary"
+
+[[pages.parts]]
+kind = "table"                          # 객체 하나라 이름-값 표로 나온다: topic, seq, P가 보낸 시각, 내용
+title = "마지막으로 받은 데이터"
+topic = "last"
+
+[[pages.parts]]
+kind = "text"
+text = "지금은 P에 데이터를 요청해 받기만 해요. 매매는 아직 하지 않아요."

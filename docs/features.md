@@ -76,16 +76,29 @@ MyZeroMQ 규격에서 C가 지킬 내용은 `docs/guide-c.md`에 있다. `DEALER
 
 | 항목 | 동작 |
 | --- | --- |
-| 등록 | `dashboard.toml`: id `mydaytrader`, 이름 "데이트레이딩", 실행 명령 `uv run mydaytrader --dashboard dashboard.toml` |
+| 등록 | `dashboard.toml`: id `mydaytrader`, 이름 "데이트레이딩", 실행 명령 `uv run --no-active mydaytrader --dashboard dashboard.toml` |
 | 소켓 | `[link]`의 `pub`(PUB)와 `control`(REP)을 bind 한다. 주소는 `/tmp/mydashboard2-mydaytrader-{pub,control}.sock` |
-| 상태 발행 | 1초마다, 그리고 명령을 처리한 직후 `status`를 발행한다 |
+| 상태 발행 | 1초마다, 그리고 명령을 처리한 직후 `status`와 페이지 데이터(3.1절)를 발행한다 |
 | 상태값 | C의 `running` → `running`("데이터를 요청하고 있어요"), `paused` → `idle`("요청을 멈췄어요"), 그 밖 → `idle` |
 | 숫자(`metrics`) | 요청(`sent`), 수신(`received`), 오류(`errors` + `timeout`) |
 | `start` 명령 | C의 `state`를 `running`으로 |
 | `stop` 명령 | C의 `state`를 `paused`로. 프로세스는 남는다 |
 | 그 밖의 명령, 깨진 JSON | `ok: false`로 답한다 |
 | 끝나는 중(`stopping`)일 때의 명령 | 거절한다(끝나는 노드를 다시 살리지 않는다) |
-| 데이터(`data`) 발행 | 없다. 대시보드에 보이는 것은 상태와 숫자 셋뿐이다 |
+
+### 3.1 페이지와 부품
+
+`dashboard.toml`의 `[[pages]]`로 서브메뉴 "수신 현황"(`/m/mydaytrader/data`)을 만든다. 부품은 적은 순서대로 위에서 아래로 나온다.
+데이터는 `dashlink.py`의 `data()`가 만들고, 주제 이름이 `[[pages.parts]]`의 `topic`과 같아야 한다.
+
+| 순서 | 부품(`kind`) | 주제 | 보이는 것 |
+| --- | --- | --- | --- |
+| 1 | `cards` | `summary` | 큰 숫자 넷: 보낸 요청(`sent`), 받은 데이터(`received`), 오류 응답(`errors`), 시간 초과(`timeout`) |
+| 2 | `table` | `last` | "마지막으로 받은 데이터". 이름-값 표: `topic`, `seq`, P가 보낸 시각(시:분:초), 내용(`payload`를 JSON 글자로) |
+| 3 | `text` | 없음 | 안내 문구: "지금은 P에 데이터를 요청해 받기만 해요. 매매는 아직 하지 않아요." |
+
+- `last`는 받은 `data`가 하나도 없으면 발행하지 않는다. 그동안 화면에는 "아직 받은 데이터가 없어요"로 나온다.
+- 페이지에 명령 폼·버튼·줄 버튼은 없다. `start`·`stop`은 개요(`/m/mydaytrader`)에 있다.
 
 ## 4. 명령줄
 
@@ -111,4 +124,4 @@ MyZeroMQ 규격에서 C가 지킬 내용은 `docs/guide-c.md`에 있다. `DEALER
 | 파일 | 확인하는 것 | 개수 |
 | --- | --- | --- |
 | `tests/test_consumer.py` | 2절: 메시지 검사, 노드 id 검사, 데이터·상태·제어 흐름, P·D 없이 살아 있기 | 5 |
-| `tests/test_dashlink.py` | 3절: 상태 발행, `start`·`stop`, 잘못된 명령에도 답하기, 끝나는 노드를 살리지 않기 | 3 |
+| `tests/test_dashlink.py` | 3절: 상태 발행, 페이지 데이터(`summary`·`last`), `start`·`stop`, 잘못된 명령에도 답하기, 끝나는 노드를 살리지 않기 | 4 |

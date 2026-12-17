@@ -1,4 +1,4 @@
-"""MyDashboard2 모듈 규격의 프로그램 쪽: 상태를 PUB 로 발행하고 start·stop 명령을 REP 로 받는다.
+"""MyDashboard2 모듈 규격의 프로그램 쪽: 상태와 페이지 데이터를 PUB 로 발행하고 start·stop 명령을 REP 로 받는다.
 
 규격은 MyDashboard2 저장소의 docs/module-guide.md 4.1절이다. 주소는 dashboard.toml 의 [link]에만 적는다.
 MyZeroMQ 규격의 D 연결(consumer.py 의 d 소켓)과는 별개다. 이쪽은 대시보드가 프로세스를 띄우고 끄는 "모듈"로 붙기 위한 것이다.
@@ -6,6 +6,7 @@ MyZeroMQ 규격의 D 연결(consumer.py 의 d 소켓)과는 별개다. 이쪽은
 
 import asyncio
 import json
+import time
 
 import zmq
 
@@ -21,6 +22,24 @@ def status(node) -> dict:
     count = node.counters.get
     metrics = {"요청": count("sent", 0), "수신": count("received", 0), "오류": count("errors", 0) + count("timeout", 0)}
     return {"type": "status", "state": state, "message": message, "metrics": metrics}
+
+
+def data(node) -> dict:
+    """대시보드 페이지의 부품에 보낼 데이터. 반환: 주제 → 데이터(dashboard.toml 의 [[pages.parts]] topic 과 이름이 같아야 한다)."""
+    count = node.counters.get
+    # cards 부품: 객체 하나
+    out = {"summary": {"보낸 요청": count("sent", 0), "받은 데이터": count("received", 0),
+                       "오류 응답": count("errors", 0), "시간 초과": count("timeout", 0)}}
+    if node.last:  # 아직 받은 것이 없으면 주제를 보내지 않는다(화면에 "아직 받은 데이터가 없어요"로 나온다)
+        body, ts = node.last["body"], node.last.get("ts")
+        # table 부품: 객체 하나면 이름-값 표로 나온다. payload 는 모양이 topic 마다 달라서 글자로 보낸다.
+        out["last"] = {
+            "topic": str(body.get("topic", "")),
+            "seq": body.get("seq", ""),
+            "P가 보낸 시각": time.strftime("%H:%M:%S", time.localtime(ts)) if isinstance(ts, (int, float)) else "",
+            "내용": json.dumps(body.get("payload"), ensure_ascii=False),
+        }
+    return out
 
 
 def handle(node, raw: bytes) -> dict:
@@ -50,6 +69,9 @@ async def serve(node, link: dict, interval: float = 1.0) -> None:
     async def publish() -> None:
         # 첫 프레임은 주제, 둘째 프레임이 규격 JSON
         await pub.send_multipart([b"status", json.dumps(status(node)).encode()])
+        for topic, value in data(node).items():
+            message = {"type": "data", "topic": topic, "data": value}
+            await pub.send_multipart([f"data.{topic}".encode(), json.dumps(message).encode()])
 
     async def report() -> None:
         while True:
