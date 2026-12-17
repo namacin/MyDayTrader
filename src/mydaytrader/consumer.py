@@ -86,7 +86,7 @@ class Consumer:
     """소비자 노드 하나. run() 이 stop 명령이나 stop() 호출까지 돈다."""
 
     commands = list(STATES)  # status 에 실어 보내는, 이 노드가 받는 명령 목록
-    link_interval = 1.0  # MyDashboard2 로 상태를 발행하는 주기(초)
+    link_interval = 1.0  # MyOrganizer 로 상태를 발행하는 주기(초)
 
     def __init__(
         self,
@@ -103,7 +103,7 @@ class Consumer:
 
         count: 동시에 구독할 종목 수. interval: 종목 하나를 바꾸는 주기(초). ipc_path: ipc 폴더(None 이면 ipc_dir 의 기본값).
         heartbeat: 상태 보고 주기(초). kind: D 화면에 보이는 종류 이름.
-        link: dashboard.toml 의 [link]. 주면 MyDashboard2 모듈로도 붙는다(dashlink.py). 없으면 C로만 돈다.
+        link: dashboard.toml 의 [link]. 주면 MyOrganizer 모듈로도 붙는다(dashlink.py). 없으면 C로만 돈다.
         """
         if len(set(codes)) <= count:
             raise ValueError(f"종목이 {count}개보다 많아야 한다(지금 {len(set(codes))}개)")
@@ -331,7 +331,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--interval", type=float, default=10.0, help="종목 하나를 바꾸는 주기(초, 기본 10)")
     parser.add_argument("--ipc-dir", help="ipc 소켓 폴더(기본: $MYZEROMQ_IPC_DIR 또는 /tmp/myzeromq-<uid>). 게이트웨이와 같아야 한다")
     parser.add_argument("--log-dir", type=Path, default=Path("runtime"), help="로그 폴더(기본: runtime). 파일 이름은 mydaytrader-<id>.log")
-    parser.add_argument("--dashboard", metavar="FILE", help="MyDashboard2 등록 파일(dashboard.toml). 주면 그 [link] 주소로 상태·명령 소켓을 연다")
+    parser.add_argument("--dashboard", metavar="FILE", help="MyOrganizer 등록 파일(dashboard.toml). 주면 그 [link] 주소로 상태·명령 소켓을 연다")
     opt = parser.parse_args(argv)
 
     opt.log_dir.mkdir(parents=True, exist_ok=True)

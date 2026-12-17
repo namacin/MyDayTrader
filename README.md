@@ -23,7 +23,7 @@ uv run mydaytrader --codes 005930 000660 035420 005380 000270 051910   # 종목 
 | `--count` | `5` | 동시에 구독할 종목 수. |
 | `--interval` | `10.0` | 종목 하나를 바꾸는 주기(초). |
 | `--log-dir` | `runtime` | 로그 폴더. 화면과 `mydaytrader-<id>.log`에 함께 남는다. |
-| `--dashboard` | 없음 | MyDashboard2 등록 파일(`dashboard.toml`). 주면 그 `[link]` 주소로 상태·명령 소켓을 연다. |
+| `--dashboard` | 없음 | MyOrganizer 등록 파일(`dashboard.toml`). 주면 그 `[link]` 주소로 상태·명령 소켓을 연다. |
 | `--ipc-dir` | `$MYZEROMQ_IPC_DIR` 또는 `/tmp/myzeromq-<uid>` | ipc 소켓 폴더. 게이트웨이·D와 같아야 한다. |
 
 게이트웨이(MyGateway 의 `uv run mygateway`)와 D는 따로 띄운다. 띄우는 순서는 상관없다.
@@ -35,10 +35,10 @@ uv run mydaytrader --codes 005930 000660 035420 005380 000270 051910   # 종목 
 
 로그에 `잘못 온 시세: 종목 …`이 한 번도 나오지 않아야 정상이다. `실패 subscribe …: 게이트웨이에 붙지 못했다`면 게이트웨이가 떠 있지 않다.
 
-## MyDashboard2 모듈
+## MyOrganizer 모듈
 
-이 폴더의 `dashboard.toml`이 MyDashboard2 등록 파일이다. 대시보드의 `mydashboard2.toml` `[modules] paths`에 이 폴더를 적고
-대시보드를 다시 시작하면 "데이트레이딩" 모듈로 나타난다(규격: MyDashboard2 저장소의 `docs/module-guide.md`).
+이 폴더의 `dashboard.toml`이 MyOrganizer 등록 파일이다. 대시보드의 `myorganizer.toml` `[modules] paths`에 이 폴더를 적고
+대시보드를 다시 시작하면 "데이트레이딩" 모듈로 나타난다(규격: MyOrganizer 저장소의 `docs/module-guide.md`).
 
 | 대시보드에서 | 일어나는 일 |
 | --- | --- |
@@ -56,8 +56,8 @@ MyZeroMQ 의 D 연결(`d.ipc`)과는 별개의 통로다. 대시보드에는 모
 src/mydaytrader/
 ├─ __init__.py    진입점(main)
 ├─ consumer.py    C: 소켓 두 개(P용·D용), 종목 구독·교체, 시세 집계와 표, 상태 보고, 제어 처리, 명령줄
-└─ dashlink.py    MyDashboard2 모듈 연결: 상태·페이지 데이터 발행(PUB), start·stop 명령(REP)
-dashboard.toml           MyDashboard2 등록 파일(id, 실행 명령, 소켓 주소, 페이지와 부품)
+└─ dashlink.py    MyOrganizer 모듈 연결: 상태·페이지 데이터 발행(PUB), start·stop 명령(REP)
+dashboard.toml           MyOrganizer 등록 파일(id, 실행 명령, 소켓 주소, 페이지와 부품)
 tests/test_consumer.py   가짜 게이트웨이·D를 임시 ipc 폴더에 띄워 구독·교체·시세 집계·상태·제어 확인
 tests/test_dashlink.py   대시보드 쪽 소켓(SUB·REQ)으로 상태 발행과 명령 확인
 docs/guide-c.md          C 구현 안내서(MyZeroMQ 저장소에서 복사. 원본은 그쪽 docs/protocol.md)

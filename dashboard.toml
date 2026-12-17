@@ -1,5 +1,5 @@
-# MyDashboard2 등록 파일. 규격: MyDashboard2 저장소의 docs/module-guide.md
-# 대시보드의 mydashboard2.toml [modules] paths 에 이 폴더를 적으면 붙는다.
+# MyOrganizer 등록 파일. 규격: MyOrganizer 저장소의 docs/module-guide.md
+# 대시보드의 myorganizer.toml [modules] paths 에 이 폴더를 적으면 붙는다.
 id = "mydaytrader"
 name = "데이트레이딩"
 description = "MyZeroMQ 규격의 소비자(C). 게이트웨이에 종목을 구독해 시세를 받는다(매매는 아직 없다)"
@@ -11,8 +11,8 @@ standard_commands = true                # 개요에 시작·정지 버튼을 낸
 
 [link]
 kind = "zmq"
-pub = "ipc:///tmp/mydashboard-mydaytrader-pub.sock"           # 이 프로그램이 PUB 로 bind(상태 발행)
-control = "ipc:///tmp/mydashboard-mydaytrader-control.sock"   # 이 프로그램이 REP 로 bind(start·stop 명령)
+pub = "ipc:///tmp/myorganizer-mydaytrader-pub.sock"           # 이 프로그램이 PUB 로 bind(상태 발행)
+control = "ipc:///tmp/myorganizer-mydaytrader-control.sock"   # 이 프로그램이 REP 로 bind(start·stop 명령)
 
 [[pages]]                               # 서브메뉴 "시세" (/m/mydaytrader/quotes)
 id = "quotes"

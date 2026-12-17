@@ -1,5 +1,19 @@
 # 작업 상태
 
+## 2026-12-17 MyDashboard → MyOrganizer 이름 정리(`develop`)
+
+- 완료 범위: 프로젝트 전체에서 대시보드 프로그램의 이름 `MyDashboard2`·`MyDashboard`를 `MyOrganizer`로 바꿨다. 동작은 소켓 주소만 달라졌다.
+  - 이름: `dashboard.toml`의 주석, `README.md`, `docs/features.md`, `NOTE.md`, `consumer.py`·`dashlink.py`의 주석과 `--dashboard` 도움말.
+  - 설정 파일 이름 언급: `mydashboard2.toml` → `myorganizer.toml`.
+  - 소켓 주소: `/tmp/mydashboard-mydaytrader-*.sock` → `/tmp/myorganizer-mydaytrader-*.sock`.
+- 바꾸지 않은 것: 등록 파일 이름 `dashboard.toml`, `--dashboard` 옵션, `dashlink.py` 파일 이름(대시보드 프로그램이 `dashboard.toml`이라는 이름으로 찾는다).
+  이 문서의 지난 기록(아래 절들)은 그때의 이름 그대로 둔다. "대시보드"라는 일반 낱말도 그대로다.
+- 변경 파일: `dashboard.toml`, `src/mydaytrader/consumer.py`, `src/mydaytrader/dashlink.py`, `README.md`, `docs/features.md`, `NOTE.md`, 이 문서.
+- 검증 결과: 테스트 11개 OK, pyflakes 출력 없음. 대시보드의 실제 로더로 `dashboard.toml`을 읽어 새 주소가 읽히는 것을 확인했다.
+  기록 문서 밖에 `mydashboard`라는 글자가 남지 않은 것을 `grep`으로 확인했다(`NOTE.md`의 옛 이름·옛 소켓 파일 설명은 일부러 남겼다).
+- 미완료 항목: 대시보드 프로젝트 자체는 아직 `MyDashboard` 폴더·`mydashboard` 패키지·`mydashboard.toml`이다(이 저장소 밖). 떠 있는 대시보드에는 "설정 다시 읽기"가 필요하다.
+- 알려진 위험: 없음(주소는 이 파일의 `[link]`를 양쪽이 읽으므로 이름이 무엇이든 붙는다).
+
 ## 2026-12-17 대시보드 소켓 주소 변경과 소켓 파일 새로 만들기(`develop`)
 
 - 완료 범위: `dashboard.toml`의 ZeroMQ 주소를 `mydashboard2-…`에서 `mydashboard-…`로 바꿨다. `--dashboard`로 뜰 때마다 그 주소의 소켓 파일을 지우고 새로 만든다.
