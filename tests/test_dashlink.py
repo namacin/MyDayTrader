@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import shutil
 import tempfile
 import unittest
@@ -12,11 +13,19 @@ import zmq.asyncio
 from mydaytrader.consumer import Consumer
 
 
+def setUpModule():
+    logging.disable(logging.CRITICAL)  # P 없이 띄워서 나는 구독 실패 경고가 테스트 출력에 섞이지 않게
+
+
+def tearDownModule():
+    logging.disable(logging.NOTSET)
+
+
 class DashlinkTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.dir = tempfile.mkdtemp(prefix="mdt")
         link = {"pub": f"ipc://{self.dir}/pub.sock", "control": f"ipc://{self.dir}/control.sock"}
-        self.p = Consumer("c.t", "time", 0.05, self.dir, 0.1, link=link)
+        self.p = Consumer("c.t", ["000001", "000002"], 1, 3600, self.dir, 0.1, link=link)  # P는 없다: 구독은 실패하고 held 는 빈 채다
         self.p.link_interval = 0.1
         self.task = asyncio.create_task(self.p.run())
         self.ctx = zmq.asyncio.Context()
@@ -51,40 +60,40 @@ class DashlinkTest(unittest.IsolatedAsyncioTestCase):
     async def test_status_and_commands(self):
         msg = await self.state("running")
         self.assertEqual(msg["type"], "status")
-        self.assertEqual(set(msg["metrics"]), {"요청", "수신", "오류"})
+        self.assertEqual(set(msg["metrics"]), {"구독 종목", "받은 시세", "잘못 온 시세"})
 
         self.assertTrue((await self.command(b'{"cmd": "stop", "args": {}}'))["ok"])
-        self.assertEqual(self.p.state, "paused")  # 프로세스는 남고 요청만 멈춘다
+        self.assertEqual(self.p.state, "paused")  # 프로세스는 남고 종목 교체만 멈춘다
         await self.state("idle")
 
         self.assertTrue((await self.command(b'{"cmd": "start"}'))["ok"])
         await self.state("running")
 
-    async def data(self, topic: str) -> object:
-        """주제 topic 의 data 가 나올 때까지 받는다."""
+    async def data(self, topic: str, ready=lambda d: True) -> object:
+        """주제 topic 의 data 중 ready(데이터)가 참인 것이 나올 때까지 받는다."""
 
         async def wait() -> object:
             while True:
                 name, raw = await self.sub.recv_multipart()
                 msg = json.loads(raw)
-                if name == f"data.{topic}".encode():
+                if name == f"data.{topic}".encode() and ready(msg["data"]):
                     self.assertEqual((msg["type"], msg["topic"]), ("data", topic))
                     return msg["data"]
 
         return await asyncio.wait_for(wait(), 3)
 
     async def test_page_data(self):
-        # 숫자 카드는 객체 하나. P가 없으니 받은 데이터는 0이다
-        summary = await self.data("summary")
-        self.assertEqual(set(summary), {"보낸 요청", "받은 데이터", "오류 응답", "시간 초과"})
-        self.assertEqual(summary["받은 데이터"], 0)
-        # 받은 data 가 생기면 last 주제가 나온다. ts 가 숫자가 아니어도 죽지 않는다
-        self.p.last = {"ts": "x", "body": {"topic": "time", "seq": 7, "payload": {"now": "가"}}}
-        last = await self.data("last")
-        self.assertEqual(last, {"topic": "time", "seq": 7, "P가 보낸 시각": "", "내용": '{"now": "가"}'})
-        self.p.last = {"ts": 0, "body": {}}
-        await asyncio.sleep(0.15)
-        self.assertRegex((await self.data("last"))["P가 보낸 시각"], r"^\d\d:\d\d:\d\d$")
+        # 숫자 카드는 객체 하나, 시세 표는 구독 중인 종목마다 한 줄(구독 전에는 빈 목록)
+        self.assertEqual(set(await self.data("summary")), {"구독 종목", "받은 시세", "잘못 온 시세", "교체 횟수"})
+        self.assertEqual(await self.data("quotes"), [])
+        self.p.held = ["000001"]
+        self.p.got = {"000001": 2}
+        self.p.last["000001", "trade"] = [2, {"code": "000001", "price": 70000, "volume": 3, "exchange_time": "090001"}]
+        rows = await self.data("quotes", lambda d: d)
+        self.assertEqual(rows, [{"종목": "000001", "체결가": 70000, "수량": 3, "체결시각": "09:00:01",
+                                 "매도1호가": "", "매도잔량": "", "매수1호가": "", "매수잔량": "", "체결수": 2, "호가수": 0}])
+        summary = await self.data("summary", lambda d: d["구독 종목"] == 1)
+        self.assertEqual((summary["받은 시세"], summary["잘못 온 시세"]), (2, 0))
 
     async def test_bad_commands_still_get_a_reply(self):
         # REP 는 답하지 않으면 다음 요청을 못 받는다. 모르는 명령과 깨진 JSON 뒤에도 명령이 통해야 한다

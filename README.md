@@ -1,29 +1,39 @@
 # MyDayTrader
 
-MyZeroMQ 통신 규격(버전 1)의 소비자(C)로 동작하는 프로그램. 지금은 규격대로 붙는 뼈대만 있고 매매 로직은 없다.
+MyZeroMQ 통신 규격(버전 1)의 소비자(C)로 동작하는 프로그램. 시세 게이트웨이(MyGateway)에 종목을 구독해 시세를 받는다. 매매 로직은 아직 없다.
 
-- P(생산자)에 데이터를 주기적으로 요청해 받는다.
+- 종목 5개를 구독하고, 10초마다 가장 오래된 하나를 해지하고 새 종목 하나를 구독한다(MyGateway 의 샘플 C `mygateway-sample`과 같은 동작).
+- 받은 시세를 종목별로 세고, 주기마다 시세 표(마지막 체결·1호가·받은 수)를 로그에 남긴다. 구독하지 않은 종목의 시세는 "잘못 온 시세"로 센다.
 - D(대시보드)에 상태를 1초마다 보고하고, D가 보내는 제어(`pause`·`resume`·`stop`)를 처리한다.
-- P나 D가 꺼져 있어도 죽지 않고, 다시 뜨면 알아서 이어진다.
+- 게이트웨이나 D가 꺼져 있어도 죽지 않고, 다시 뜨면 알아서 이어진다.
 
 ## 설치와 실행
 
 ```sh
 uv sync                                               # ../MyBrokers 폴더가 옆에 있어야 한다(editable 의존성)
-uv run mydaytrader                                    # 노드 id c.daytrader, topic time, 1초 주기
-uv run mydaytrader --id c.day2 --topic random --interval 0.5
+uv run mydaytrader                                    # 노드 id c.daytrader, 종목 5개 구독, 10초마다 하나 교체
+uv run mydaytrader --id c.day2 --count 7 --interval 5 # 하나 더 띄울 때는 id 를 다르게 준다
+uv run mydaytrader --codes 005930 000660 035420 005380 000270 051910   # 종목 묶음을 직접 준다(--count 보다 많아야 한다)
 ```
 
 | 옵션 | 기본값 | 뜻 |
 | --- | --- | --- |
 | `--id` | `c.daytrader` | 노드 id. 다른 C와 겹치면 안 된다(`p`, `d`, `cli.`으로 시작하는 id 는 쓸 수 없다). |
-| `--topic` | `time` | P에 요청할 데이터 이름. 어떤 topic 이 있는지는 P가 정한다. |
-| `--interval` | `1.0` | 요청 주기(초). |
+| `--codes` | 기본 묶음 12개 | 돌려 가며 구독할 종목코드 묶음. 실행할 때마다 순서를 섞는다. |
+| `--count` | `5` | 동시에 구독할 종목 수. |
+| `--interval` | `10.0` | 종목 하나를 바꾸는 주기(초). |
+| `--log-dir` | `runtime` | 로그 폴더. 화면과 `mydaytrader-<id>.log`에 함께 남는다. |
 | `--dashboard` | 없음 | MyDashboard2 등록 파일(`dashboard.toml`). 주면 그 `[link]` 주소로 상태·명령 소켓을 연다. |
-| `--ipc-dir` | `$MYZEROMQ_IPC_DIR` 또는 `/tmp/myzeromq-<uid>` | ipc 소켓 폴더. P·D와 같아야 한다. |
+| `--ipc-dir` | `$MYZEROMQ_IPC_DIR` 또는 `/tmp/myzeromq-<uid>` | ipc 소켓 폴더. 게이트웨이·D와 같아야 한다. |
 
-P와 D는 따로 띄운다(예: MyZeroMQ 저장소의 `uv run myzeromq d`, `uv run myzeromq p`). 띄우는 순서는 상관없다.
-상태 확인과 제어는 D를 거친다(`uv run myzeromq status c.daytrader`, `uv run myzeromq ctl c.daytrader pause`).
+게이트웨이(MyGateway 의 `uv run mygateway`)와 D는 따로 띄운다. 띄우는 순서는 상관없다.
+
+```text
+  종목       체결가     수량  체결시각   매도1호가(잔량)   매수1호가(잔량)  체결수  호가수
+  105560    137,200        6  17:22:41        137,200(9)      137,100(106)       2       2
+```
+
+로그에 `잘못 온 시세: 종목 …`이 한 번도 나오지 않아야 정상이다. `실패 subscribe …: 게이트웨이에 붙지 못했다`면 게이트웨이가 떠 있지 않다.
 
 ## MyDashboard2 모듈
 
@@ -33,10 +43,10 @@ P와 D는 따로 띄운다(예: MyZeroMQ 저장소의 `uv run myzeromq d`, `uv r
 | 대시보드에서 | 일어나는 일 |
 | --- | --- |
 | 실행 | `uv run --no-active mydaytrader --dashboard dashboard.toml`을 띄운다 |
-| 정지 / 시작 | 프로세스는 그대로 두고 P로 보내는 요청만 멈춘다 / 다시 보낸다(C의 `paused` / `running`) |
-| 종료 | `SIGTERM`. D에 `stopped`를 보고하고 끝난다 |
-| 상태 표시 | 1초마다 상태와 숫자 셋(요청·수신·오류)을 발행한다 |
-| 서브메뉴 "수신 현황" | 숫자 카드 넷(보낸 요청·받은 데이터·오류 응답·시간 초과)과 마지막으로 받은 데이터 표 |
+| 정지 / 시작 | 프로세스는 그대로 두고 종목 교체만 멈춘다 / 다시 한다(C의 `paused` / `running`). 구독 중인 종목의 시세는 계속 받는다 |
+| 종료 | `SIGTERM`. 구독을 모두 해지하고 D에 `stopped`를 보고한 뒤 끝난다 |
+| 상태 표시 | 1초마다 상태와 숫자 셋(구독 종목·받은 시세·잘못 온 시세)을 발행한다 |
+| 서브메뉴 "시세" | 숫자 카드 넷(구독 종목·받은 시세·잘못 온 시세·교체 횟수)과 구독 중인 종목의 시세 표 |
 
 MyZeroMQ 의 D 연결(`d.ipc`)과는 별개의 통로다. 대시보드에는 모듈(`mydaytrader`)과 노드(`c.daytrader`) 양쪽으로 보인다.
 
@@ -45,24 +55,17 @@ MyZeroMQ 의 D 연결(`d.ipc`)과는 별개의 통로다. 대시보드에는 모
 ```text
 src/mydaytrader/
 ├─ __init__.py    진입점(main)
-├─ consumer.py    C: 소켓 두 개(P용·D용), 데이터 요청·수신, 상태 보고, 제어 처리, 명령줄
+├─ consumer.py    C: 소켓 두 개(P용·D용), 종목 구독·교체, 시세 집계와 표, 상태 보고, 제어 처리, 명령줄
 └─ dashlink.py    MyDashboard2 모듈 연결: 상태·페이지 데이터 발행(PUB), start·stop 명령(REP)
 dashboard.toml           MyDashboard2 등록 파일(id, 실행 명령, 소켓 주소, 페이지와 부품)
-tests/test_consumer.py   가짜 P·D를 임시 ipc 폴더에 띄워 데이터·상태·제어 확인
+tests/test_consumer.py   가짜 게이트웨이·D를 임시 ipc 폴더에 띄워 구독·교체·시세 집계·상태·제어 확인
 tests/test_dashlink.py   대시보드 쪽 소켓(SUB·REQ)으로 상태 발행과 명령 확인
 docs/guide-c.md          C 구현 안내서(MyZeroMQ 저장소에서 복사. 원본은 그쪽 docs/protocol.md)
 ```
 
 흐름: `DEALER` 두 개(identity = 노드 id)로 `p.ipc`와 `d.ipc`에 붙는다. 메시지는 프레임 하나짜리 JSON 이다.
-요청(`data_req`)을 보내면 그 `id`를 기억해 두고, 답(`data`·`error`)의 `re`가 그 `id`와 맞을 때만 받는다.
-3초 안에 답이 없으면 실패(`timeout`)로 센다(재전송은 없다). 집계는 `status`의 `counters`로 D에 보인다.
-
-| `counters` | 뜻 |
-| --- | --- |
-| `sent` / `dropped` | 보낸 요청 / P가 꺼져 있어 버린 요청 |
-| `received` / `errors` | 받은 `data` / 받은 `error` |
-| `timeout` | 3초 안에 답이 없던 요청 |
-| `unmatched` / `bad` | 내 요청의 답이 아닌 메시지 / 규격에 맞지 않는 메시지 |
+`subscribe`·`unsubscribe` 요청(`data_req`)을 보내고 `re`가 그 요청의 `id`인 답을 10초 기다린다.
+`re`가 없는 `data`는 게이트웨이가 밀어 준 시세(`trade`·`orderbook`)다. 자세한 동작은 `docs/features.md`.
 
 ## 문서
 

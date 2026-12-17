@@ -2,31 +2,35 @@
 # 대시보드의 mydashboard2.toml [modules] paths 에 이 폴더를 적으면 붙는다.
 id = "mydaytrader"
 name = "데이트레이딩"
-description = "MyZeroMQ 규격의 소비자(C). 지금은 P에 데이터를 요청해 받는 뼈대만 있다"
+description = "MyZeroMQ 규격의 소비자(C). 게이트웨이에 종목을 구독해 시세를 받는다(매매는 아직 없다)"
 icon = "trending_up"
 # 이 폴더를 현재 폴더로 해서 실행된다. --dashboard 로 아래 [link] 주소를 읽어 연다.
 # --no-active: 대시보드가 물려준 VIRTUAL_ENV(대시보드의 .venv)를 보지 않게 한다. 없으면 uv 가 실행할 때마다 경고를 로그에 찍는다.
 command = ["uv", "run", "--no-active", "mydaytrader", "--dashboard", "dashboard.toml"]
+standard_commands = true                # 개요에 시작·정지 버튼을 낸다(start·stop 명령을 받는다: 종목 교체를 켜고 끈다)
 
 [link]
 kind = "zmq"
 pub = "ipc:///tmp/mydashboard2-mydaytrader-pub.sock"           # 이 프로그램이 PUB 로 bind(상태 발행)
 control = "ipc:///tmp/mydashboard2-mydaytrader-control.sock"   # 이 프로그램이 REP 로 bind(start·stop 명령)
 
-[[pages]]                               # 서브메뉴 "수신 현황" (/m/mydaytrader/data)
-id = "data"
-title = "수신 현황"
-icon = "download"
+[[pages]]                               # 서브메뉴 "시세" (/m/mydaytrader/quotes)
+id = "quotes"
+title = "시세"
+icon = "show_chart"
 
 [[pages.parts]]                         # 부품은 적은 순서대로 나온다. topic 이름은 dashlink.py 의 data() 와 같아야 한다
-kind = "cards"                          # 큰 숫자: {"보낸 요청": 12, "받은 데이터": 11, "오류 응답": 1, "시간 초과": 0}
+kind = "cards"                          # 큰 숫자: {"구독 종목": 5, "받은 시세": 1234, "잘못 온 시세": 0, "교체 횟수": 7}
 topic = "summary"
 
 [[pages.parts]]
-kind = "table"                          # 객체 하나라 이름-값 표로 나온다: topic, seq, P가 보낸 시각, 내용
-title = "마지막으로 받은 데이터"
-topic = "last"
+kind = "table"                          # 구독 중인 종목마다 한 줄: 마지막 체결, 매도·매수 1호가와 잔량, 받은 체결 수·호가 수
+title = "구독 중인 종목의 시세"
+topic = "quotes"
+columns = ["종목", "체결가", "수량", "체결시각", "매도1호가", "매도잔량", "매수1호가", "매수잔량", "체결수", "호가수"]
+flash = true                            # 바뀐 칸을 잠깐 강조
+sortable = true
 
 [[pages.parts]]
 kind = "text"
-text = "지금은 P에 데이터를 요청해 받기만 해요. 매매는 아직 하지 않아요."
+text = "종목 5개를 구독하고 10초마다 가장 오래된 하나를 바꿔요. '잘못 온 시세'는 0이어야 정상이에요. 매매는 아직 하지 않아요."

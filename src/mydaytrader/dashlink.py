@@ -6,40 +6,31 @@ MyZeroMQ 규격의 D 연결(consumer.py 의 d 소켓)과는 별개다. 이쪽은
 
 import asyncio
 import json
-import time
 
 import zmq
 
 # C의 state → 모듈 규격의 (state, 화면에 보일 한 줄 설명). 표에 없는 값(stopping 등)은 idle 로 보낸다.
-STATES = {"running": ("running", "데이터를 요청하고 있어요"), "paused": ("idle", "요청을 멈췄어요")}
-# 모듈 규격의 명령 → (C의 state, 응답 문구). 프로세스는 그대로 두고 하는 일만 켜고 끈다.
-COMMANDS = {"start": ("running", "요청을 시작했어요"), "stop": ("paused", "요청을 멈췄어요")}
+STATES = {"running": ("running", "종목을 구독해 시세를 받고 있어요"), "paused": ("idle", "종목 교체를 멈췄어요")}
+# 모듈 규격의 명령 → (C의 state, 응답 문구). 프로세스는 그대로 두고 종목 교체만 켜고 끈다(구독 중인 종목의 시세는 계속 온다).
+COMMANDS = {"start": ("running", "종목 교체를 시작했어요"), "stop": ("paused", "종목 교체를 멈췄어요")}
 
 
 def status(node) -> dict:
     """node(Consumer)의 현재 상태를 모듈 규격의 status 메시지로 만든다."""
     state, message = STATES.get(node.state, ("idle", node.state))
-    count = node.counters.get
-    metrics = {"요청": count("sent", 0), "수신": count("received", 0), "오류": count("errors", 0) + count("timeout", 0)}
+    metrics = {"구독 종목": len(node.held), "받은 시세": sum(node.got.values()), "잘못 온 시세": node.stray}
     return {"type": "status", "state": state, "message": message, "metrics": metrics}
 
 
 def data(node) -> dict:
     """대시보드 페이지의 부품에 보낼 데이터. 반환: 주제 → 데이터(dashboard.toml 의 [[pages.parts]] topic 과 이름이 같아야 한다)."""
-    count = node.counters.get
-    # cards 부품: 객체 하나
-    out = {"summary": {"보낸 요청": count("sent", 0), "받은 데이터": count("received", 0),
-                       "오류 응답": count("errors", 0), "시간 초과": count("timeout", 0)}}
-    if node.last:  # 아직 받은 것이 없으면 주제를 보내지 않는다(화면에 "아직 받은 데이터가 없어요"로 나온다)
-        body, ts = node.last["body"], node.last.get("ts")
-        # table 부품: 객체 하나면 이름-값 표로 나온다. payload 는 모양이 topic 마다 달라서 글자로 보낸다.
-        out["last"] = {
-            "topic": str(body.get("topic", "")),
-            "seq": body.get("seq", ""),
-            "P가 보낸 시각": time.strftime("%H:%M:%S", time.localtime(ts)) if isinstance(ts, (int, float)) else "",
-            "내용": json.dumps(body.get("payload"), ensure_ascii=False),
-        }
-    return out
+    return {
+        # cards 부품: 객체 하나
+        "summary": {"구독 종목": len(node.held), "받은 시세": sum(node.got.values()),
+                    "잘못 온 시세": node.stray, "교체 횟수": node.counters.get("rounds", 0)},
+        # table 부품: 객체의 목록. 첫 열(종목)이 줄의 이름이다
+        "quotes": node.quotes(),
+    }
 
 
 def handle(node, raw: bytes) -> dict:

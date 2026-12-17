@@ -1,14 +1,18 @@
 """MyZeroMQ 통신 규격(버전 1)의 소비자 C. C가 지킬 내용은 docs/guide-c.md 에 있다.
 
-P(p.ipc)에 데이터를 요청해 받고, D(d.ipc)에 상태를 보고하며 D의 제어(pause·resume·stop)를 받는다.
+게이트웨이(P, p.ipc)에 여러 종목을 구독하고, 일정 시간마다 가장 오래된 종목 하나를 해지하고 새 종목 하나를 구독한다.
+받은 시세를 종목별로 세고 주기마다 표로 남긴다(MyGateway 의 확인용 샘플 C `mygateway-sample`과 같은 동작이다).
+구독하지 않은 종목의 시세가 오면 "잘못 온 시세"로 센다. D(d.ipc)에 상태를 보고하며 D의 제어(pause·resume·stop)를 받는다.
 P나 D가 꺼져 있어도 죽지 않고, 다시 뜨면 ZeroMQ 가 알아서 다시 붙는다.
 """
 
 import argparse
 import asyncio
+import itertools
 import json
 import logging
 import os
+import random
 import re
 import signal
 import time
@@ -24,7 +28,9 @@ from mydaytrader import dashlink
 log = logging.getLogger(__name__)
 
 VERSION = 1
-REPLY_TIMEOUT = 3.0  # 요청 뒤 이 시간(초) 안에 답이 없으면 실패(timeout)로 센다. 규격에 재전송은 없다.
+REPLY_TIMEOUT = 10.0  # 요청의 답을 기다리는 시간(초). 게이트웨이는 증권사 응답을 최대 5초 기다리고 요청을 하나씩 처리한다
+# 기본 종목 묶음(거래가 많아 장중에 시세가 자주 온다). 실행할 때마다 순서를 섞어 프로그램마다 다른 종목부터 구독한다.
+CODES = ["005930", "000660", "035420", "005380", "000270", "051910", "035720", "068270", "105560", "055550", "006400", "012330"]
 STATES = {"pause": "paused", "resume": "running", "stop": "stopping"}  # 표준 제어 명령 → 바뀌는 상태
 
 
@@ -85,32 +91,39 @@ class Consumer:
     def __init__(
         self,
         node_id: str = "c.daytrader",
-        topic: str = "time",
-        interval: float = 1.0,
+        codes: list[str] = CODES,
+        count: int = 5,
+        interval: float = 10.0,
         ipc_path: str | None = None,
         heartbeat: float = 1.0,
         kind: str = "daytrader",
         link: dict | None = None,
     ) -> None:
-        """node_id: 다른 C와 겹치지 않는 id. topic: P에 요청할 데이터 이름(P가 정한다).
+        """node_id: 다른 C와 겹치지 않는 id. codes: 돌려 가며 구독할 종목 묶음(count 보다 많아야 바꿀 종목이 있다).
 
-        interval: 요청 주기(초). ipc_path: ipc 폴더(None 이면 ipc_dir 의 기본값).
+        count: 동시에 구독할 종목 수. interval: 종목 하나를 바꾸는 주기(초). ipc_path: ipc 폴더(None 이면 ipc_dir 의 기본값).
         heartbeat: 상태 보고 주기(초). kind: D 화면에 보이는 종류 이름.
         link: dashboard.toml 의 [link]. 주면 MyDashboard2 모듈로도 붙는다(dashlink.py). 없으면 C로만 돈다.
         """
+        if len(set(codes)) <= count:
+            raise ValueError(f"종목이 {count}개보다 많아야 한다(지금 {len(set(codes))}개)")
         if not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", node_id) or node_id in ("p", "d") or node_id.startswith("cli."):
             raise ValueError(f"쓸 수 없는 노드 id 다: {node_id!r}")
         self.id = node_id
         self.kind = kind
         self.link = link
-        self.topic = topic
+        self.codes = codes
+        self.count_max = count
         self.interval = interval
         self.heartbeat = heartbeat
         self.state = "running"
         self.counters: dict[str, int] = {}
         self.started = time.time()
-        self.last: dict | None = None  # 마지막으로 받은 data 메시지
-        self.pending: dict[str, float] = {}  # 답을 기다리는 요청 id → 보낸 시각
+        self.held: list[str] = []      # 구독 중인 종목(오래된 것부터). 구독 요청을 보내기 전에 넣고, 해지 응답을 받은 뒤에 뺀다
+        self.got: dict[str, int] = {}  # 종목코드 → 받은 시세 수
+        self.last: dict[tuple[str, str], list] = {}  # (종목코드, topic) → [받은 수, 마지막 payload]. 표(quotes)에 쓴다
+        self.stray = 0                 # 잘못 온 시세 수: 구독하지 않은 종목이거나 받는 쪽(dst)이 내가 아니다. 0이어야 정상이다
+        self._waiting: dict[str, asyncio.Future] = {}  # 요청 id → 그 답을 기다리는 Future
         self.ctx = zmq.asyncio.Context()
         folder = ipc_dir(ipc_path)
         self.p = self._dealer(f"ipc://{folder}/p.ipc")
@@ -144,39 +157,123 @@ class Consumer:
             "heartbeat": self.heartbeat,
             "commands": self.commands,
             "counters": self.counters,
-            "detail": {"topic": self.topic, "interval": self.interval},
+            "detail": {"held": self.held, "received": sum(self.got.values()), "stray": self.stray},
         }
         return await send(self.d, make("status", self.id, body, reply_to))
 
-    async def _request_loop(self) -> None:
-        while True:
-            now = time.time()
-            for rid in [r for r, sent in self.pending.items() if now - sent > REPLY_TIMEOUT]:
-                del self.pending[rid]
-                self.count("timeout")
-            if self.state == "running":
-                msg = make("data_req", self.id, {"topic": self.topic, "params": {}})
-                if await send(self.p, msg):
-                    self.pending[msg["id"]] = now
-                    self.count("sent")
-                else:
-                    self.count("dropped")  # P가 꺼져 있어 보내지 못했다. 다음 주기에 다시 요청한다.
-            await asyncio.sleep(self.interval)
+    async def _ask(self, topic: str, code: str) -> bool:
+        """subscribe 또는 unsubscribe 요청 하나를 보내고 답을 기다린다. 반환: 성공(data 로 답이 옴) 여부."""
+        if topic == "subscribe":
+            self.held.append(code)  # 답보다 시세가 먼저 올 수도 있으므로 보내기 전에 넣는다
+        req = make("data_req", self.id, {"topic": topic, "params": {"code": code}})
+        future = self._waiting[req["id"]] = asyncio.get_running_loop().create_future()
+        log.info("요청 %s %s", topic, code)
+        reply = None
+        sent = await send(self.p, req)  # False: P에 붙어 있지 않다(P가 떠 있지 않거나 ipc 폴더가 다르다)
+        if sent:
+            try:
+                reply = await asyncio.wait_for(future, REPLY_TIMEOUT)
+            except TimeoutError:
+                pass
+        del self._waiting[req["id"]]
+        ok = reply is not None and reply["type"] == "data"
+        if ok:
+            payload = reply["body"].get("payload")
+            log.info("응답 %s %s 구독자 %s명", topic, code, payload.get("subscribers") if isinstance(payload, dict) else None)
+        else:
+            why = f"{reply['body'].get('code')} {reply['body'].get('message')}" if reply else (
+                f"{REPLY_TIMEOUT:.0f}초 안에 답이 없다" if sent else "게이트웨이에 붙지 못했다. 게이트웨이를 먼저 띄운다(ipc 폴더도 같아야 한다)")
+            log.warning("실패 %s %s: %s", topic, code, why)
+        # 구독이 실패했으면 넣은 것을 되돌리고, 해지는 성공했을 때만 뺀다(실패한 해지는 다음 주기에 다시 한다)
+        if (topic == "subscribe" and not ok) or (topic == "unsubscribe" and ok):
+            self.held.remove(code)
+        return ok
 
-    async def _receive_loop(self) -> None:
+    def quotes(self) -> list[dict]:
+        """구독 중인 종목마다 마지막 체결과 가장 좋은 호가 한 줄씩(로그의 표와 대시보드의 표에 함께 쓴다).
+
+        칸 이름은 토스 payload 기준이다(MyGateway README 의 표). 다른 증권사라 칸이 없으면 ""로 나온다.
+        """
+        def best(book: dict, side: str) -> tuple:
+            try:
+                price, quantity = book[side][0]  # asks 는 낮은 가격부터, bids 는 높은 가격부터라 첫 줄이 1호가다
+                return (price, quantity) if isinstance(price, int) and isinstance(quantity, int) else ("", "")
+            except (KeyError, IndexError, TypeError, ValueError):
+                return "", ""
+
+        rows = []
+        for code in self.held:
+            trades, trade = self.last.get((code, "trade"), (0, {}))
+            books, book = self.last.get((code, "orderbook"), (0, {}))
+            price, volume, at = trade.get("price"), trade.get("volume"), str(trade.get("exchange_time") or "")
+            (ask, ask_left), (bid, bid_left) = best(book, "asks"), best(book, "bids")
+            rows.append({
+                "종목": code,  # 문자열이라 대시보드가 쉼표를 넣지 않는다
+                "체결가": price if isinstance(price, int) else "", "수량": volume if isinstance(volume, int) else "",
+                "체결시각": f"{at[:2]}:{at[2:4]}:{at[4:6]}" if len(at) == 6 else "",
+                "매도1호가": ask, "매도잔량": ask_left, "매수1호가": bid, "매수잔량": bid_left,
+                "체결수": trades, "호가수": books,
+            })
+        return rows
+
+    def _table(self) -> str:
+        """quotes() 를 로그에 찍을 글자 표로 만든다. 시세가 너무 잦아(종목당 초당 여러 건) 하나하나 찍지 않고 주기마다 모아 보여 준다."""
+        def num(value) -> str:
+            return f"{value:,}" if isinstance(value, int) else "-"
+
+        def best(price, left) -> str:
+            return f"{price:,}({left:,})" if isinstance(price, int) else "-"
+
+        lines = ["  종목       체결가     수량  체결시각   매도1호가(잔량)   매수1호가(잔량)  체결수  호가수"]
+        for r in self.quotes():
+            lines.append(
+                f"  {r['종목']:<6} {num(r['체결가']):>10} {num(r['수량']):>8}  {r['체결시각'] or '-':>8}"
+                f" {best(r['매도1호가'], r['매도잔량']):>17} {best(r['매수1호가'], r['매수잔량']):>17} {r['체결수']:>7} {r['호가수']:>7}")
+        return "\n".join(lines)
+
+    async def _rotate(self) -> None:
+        """count_max 개를 구독하고, 주기마다 가장 오래된 하나를 해지한 뒤 묶음의 다음 종목을 구독한다. 끝날 때 모두 해지한다."""
+        pool = itertools.cycle(self.codes)
+        try:
+            while True:
+                if self.state == "running":
+                    if len(self.held) >= self.count_max:
+                        await self._ask("unsubscribe", self.held[0])
+                    # shortcut: 게이트웨이가 다시 뜨면 그쪽 구독표가 비는데 여기서는 모른다,
+                    # 종목이 한 바퀴 바뀌면(count_max 주기) 저절로 맞는다. 바로 맞춰야 하면 P의 status 를 보고 다시 구독한다.
+                    while len(self.held) < self.count_max:
+                        if not await self._ask("subscribe", next(c for c in pool if c not in self.held)):
+                            break
+                    self.count("rounds")
+                    log.info("구독 중 %s / 잘못 온 시세 %s\n%s", self.held, self.stray, self._table())
+                await asyncio.sleep(self.interval)
+        finally:
+            # 답은 기다리지 않는다(받는 작업도 함께 끝나는 중이다). 못 보내도 게이트웨이가 시세를 보내다 실패하면 정리한다
+            for code in self.held:
+                await send(self.p, make("data_req", self.id, {"topic": "unsubscribe", "params": {"code": code}}))
+            log.info("종료: 해지 요청 %s / 받은 시세 %s / 잘못 온 시세 %s", self.held, self.got, self.stray)
+
+    async def _receive(self) -> None:
+        """P가 보낸 것을 받는다: re 가 있으면 내 요청의 답, 없는 data 는 시세다."""
         while True:
             msg = decode(await self.p.recv())
-            if msg is None or msg["type"] not in ("data", "error"):
+            payload = msg["body"].get("payload") if msg else None
+            topic = msg["body"].get("topic") if msg else None
+            if msg is None:
                 self.count("bad")
-            elif not isinstance(msg.get("re"), str) or self.pending.pop(msg["re"], None) is None:
-                self.count("unmatched")  # 내가 보낸 요청의 답이 아니다(또는 시간 초과 뒤에 왔다): 버린다
-            elif msg["type"] == "data":
-                self.count("received")
-                self.last = msg
-                log.info("%s data seq=%s %s", self.id, msg["body"].get("seq"), msg["body"].get("payload"))
-            else:  # error: 모르는 code 도 실패로 처리한다
-                self.count("errors")
-                log.info("%s error %s", self.id, msg["body"].get("code"))
+            elif "re" in msg:
+                future = self._waiting.get(msg["re"]) if isinstance(msg["re"], str) else None
+                if future and not future.done():  # 기다리다 포기한 요청의 늦은 답은 버린다
+                    future.set_result(msg)
+            elif msg["type"] != "data" or not isinstance(payload, dict) or not isinstance(topic, str):
+                self.count("bad")  # 시세의 틀이 아니다: 버리고 계속 돈다
+            elif payload.get("code") in self.held and msg.get("dst") == self.id:
+                code = payload["code"]
+                self.got[code] = self.got.get(code, 0) + 1
+                self.last[code, topic] = [self.last.get((code, topic), [0])[0] + 1, payload]
+            else:
+                self.stray += 1
+                log.warning("잘못 온 시세: 종목 %s, dst %s (구독 중 %s)", payload.get("code"), msg.get("dst"), self.held)
 
     async def _heartbeat(self) -> None:
         while True:
@@ -206,7 +303,7 @@ class Consumer:
 
     async def run(self) -> None:
         """정지 신호(stop 명령, stop() 호출)가 올 때까지 돈다. 작업이 예외로 죽으면 그 예외를 다시 던진다."""
-        coros = [self._stop.wait(), self._heartbeat(), self._control_loop(), self._request_loop(), self._receive_loop()]
+        coros = [self._stop.wait(), self._heartbeat(), self._control_loop(), self._rotate(), self._receive()]
         if self.link:
             coros.append(dashlink.serve(self, self.link, self.link_interval))
         tasks = [asyncio.create_task(c) for c in coros]
@@ -227,14 +324,21 @@ class Consumer:
 
 def main(argv: list[str] | None = None) -> int:
     """argv: 명령줄 인자(None 이면 sys.argv). 반환: 종료 코드."""
-    parser = argparse.ArgumentParser(prog="mydaytrader", description="MyZeroMQ 규격의 소비자 C")
-    parser.add_argument("--id", default="c.daytrader", help="노드 id(다른 C와 겹치면 안 된다)")
-    parser.add_argument("--topic", default="time", help="P에 요청할 데이터 이름")
-    parser.add_argument("--interval", type=float, default=1.0, help="요청 주기(초)")
-    parser.add_argument("--ipc-dir", help="ipc 소켓 폴더(기본: $MYZEROMQ_IPC_DIR 또는 /tmp/myzeromq-<uid>)")
+    parser = argparse.ArgumentParser(prog="mydaytrader", description="MyZeroMQ 규격의 소비자 C. 게이트웨이에 종목을 구독해 시세를 받는다")
+    parser.add_argument("--id", default="c.daytrader", help="노드 id(기본: c.daytrader). 동시에 띄우는 것끼리 달라야 한다")
+    parser.add_argument("--codes", nargs="+", default=CODES, metavar="CODE", help="돌려 가며 구독할 종목코드 묶음")
+    parser.add_argument("--count", type=int, default=5, help="동시에 구독할 종목 수(기본 5)")
+    parser.add_argument("--interval", type=float, default=10.0, help="종목 하나를 바꾸는 주기(초, 기본 10)")
+    parser.add_argument("--ipc-dir", help="ipc 소켓 폴더(기본: $MYZEROMQ_IPC_DIR 또는 /tmp/myzeromq-<uid>). 게이트웨이와 같아야 한다")
+    parser.add_argument("--log-dir", type=Path, default=Path("runtime"), help="로그 폴더(기본: runtime). 파일 이름은 mydaytrader-<id>.log")
     parser.add_argument("--dashboard", metavar="FILE", help="MyDashboard2 등록 파일(dashboard.toml). 주면 그 [link] 주소로 상태·명령 소켓을 연다")
     opt = parser.parse_args(argv)
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
+
+    opt.log_dir.mkdir(parents=True, exist_ok=True)
+    log_file = opt.log_dir / f"mydaytrader-{Path(opt.id).name}.log"  # id 검사는 Consumer 가 한다. 그 전에 경로가 폴더 밖으로 나가지 않게 이름만 쓴다
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s",
+                        handlers=[logging.StreamHandler(), logging.FileHandler(log_file, encoding="utf-8")])
+    codes = random.sample(opt.codes, len(opt.codes))  # 프로그램마다 다른 종목부터 구독하게 섞는다
 
     link = None
     if opt.dashboard:
@@ -245,14 +349,15 @@ def main(argv: list[str] | None = None) -> int:
             return 1
 
     async def go() -> None:
-        node = Consumer(opt.id, opt.topic, opt.interval, opt.ipc_dir, link=link)  # 소켓이 이벤트 루프에 묶이므로 루프 안에서 만든다
+        node = Consumer(opt.id, codes, opt.count, opt.interval, opt.ipc_dir, link=link)  # 소켓이 이벤트 루프에 묶이므로 루프 안에서 만든다
         for sig in (signal.SIGINT, signal.SIGTERM):
             asyncio.get_running_loop().add_signal_handler(sig, node.stop)
+        log.info("시작 %s: 종목 묶음 %s, 동시 %s개, %s초마다 교체, 로그 %s", opt.id, codes, opt.count, opt.interval, log_file)
         await node.run()
 
     try:
         asyncio.run(go())
-    except (RuntimeError, ValueError) as error:  # 예약된 id, 남의 ipc 폴더 같은 시작 실패는 한 줄로 알린다
+    except (RuntimeError, ValueError) as error:  # 예약된 id, 종목 수 부족, 남의 ipc 폴더 같은 시작 실패는 한 줄로 알린다
         print(f"시작하지 못했다: {error}")
         return 1
     return 0

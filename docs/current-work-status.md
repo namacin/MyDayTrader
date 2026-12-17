@@ -1,5 +1,28 @@
 # 작업 상태
 
+## 2026-12-17 MyGateway 샘플 C 기능 구현
+
+- 완료 범위: MyGateway 의 확인용 샘플 C(`src/mygateway/sample.py`)가 하는 일을 이 프로그램의 소비자에 그대로 구현했다.
+  종목 5개 구독, 10초마다 가장 오래된 하나 교체, 종목별 시세 수와 잘못 온 시세 수 집계, 주기마다 시세 표, 요청·응답 로그와 로그 파일, 끝날 때 전부 해지.
+  전의 "topic 하나를 1초마다 요청" 동작과 `--topic`은 없앴다(게이트웨이가 샘플 topic 을 지워 쓸 데가 없다).
+  대시보드 연결도 맞췄다: 숫자(구독 종목·받은 시세·잘못 온 시세), 페이지 "시세"(숫자 카드, 시세 표), `standard_commands = true`.
+- 변경 파일: `src/mydaytrader/consumer.py`(`CODES`, `_ask`·`quotes`·`_table`·`_rotate`·`_receive`, 명령줄 옵션, 로그 파일),
+  `src/mydaytrader/dashlink.py`(`STATES`·`COMMANDS` 문구, `status`의 숫자, `data()`), `dashboard.toml`(페이지 `quotes`, `standard_commands`),
+  `tests/test_consumer.py`(다시 씀, 7개), `tests/test_dashlink.py`(4개), `docs/features.md`, `README.md`, `NOTE.md`.
+- 샘플과 다른 점: 기본 id 가 `c.daytrader`(샘플은 `c.sample.<pid>`), 로그 파일 이름이 `mydaytrader-<id>.log`,
+  `payload`·`topic`의 틀이 다른 메시지를 버리고 `bad`로 센다(샘플은 그런 메시지에 죽을 수 있다), `--dashboard` 연결이 있다.
+- 실행 흐름: `Consumer.run()`이 `_rotate`(구독·교체), `_receive`(답과 시세 받기), `_heartbeat`·`_control_loop`(D), 옵션으로 `dashlink.serve`를 함께 돌린다.
+  `_ask`가 요청을 보내고 `_receive`가 `re`로 그 답을 찾아 넘긴다. `re`가 없는 `data`는 시세로 센다.
+- 검증 결과:
+  - `uv run python -X utf8 -m unittest discover -s tests`: 11개 OK(세 번 되풀이). `uvx pyflakes src tests`: 출력 없음.
+  - MyGateway 의 실제 `Producer`를 가짜 증권사(`tests/fakefeed.py`)로 임시 ipc 폴더에 띄우고 `uv run mydaytrader` 둘(`c.t1`·`c.t2`, 2개 구독, 1초 교체)을 6초 붙였다:
+    게이트웨이 구독표에 두 C가 종목마다 따로 잡혔고, 겹친 종목에서 `구독자 2명` 응답, 표에 체결가·체결수가 찼고, `잘못 온 시세` 0,
+    하나를 끝내면 그 C의 구독만 사라졌고 둘 다 끝내면 구독표가 비었다.
+  - 대시보드의 실제 로더(`mydashboard.module.load_module`)로 이 폴더의 `dashboard.toml`을 읽었다: 명령 `start`·`stop`, 페이지 `quotes`와 부품 셋.
+- 미완료 항목: 실제 증권사(토스) 시세로는 붙여 보지 않았다(호가 칸은 테스트의 가짜 데이터로만 확인). 브라우저 화면도 보지 못했다.
+- 알려진 위험: 여러 개를 띄우면 구독 종목이 최대 12개까지 늘어 증권사 동시 구독 한도를 넘을 수 있다(그러면 `bad_params`로 실패하고 로그에 남는다).
+  문서의 "MyDashboard2"는 옛 이름이다(대시보드 폴더·패키지가 `MyDashboard`·`mydashboard`로 바뀌었다). 소켓 파일 이름과 동작에는 영향이 없다.
+
 ## 2026-12-17 MyDashboard2 페이지와 부품
 
 - 완료 범위: MyDashboard2 모듈에 서브메뉴 "수신 현황"(`/m/mydaytrader/data`)과 부품 셋(숫자 카드, 마지막으로 받은 데이터 표, 안내 문구)을 넣었다.
