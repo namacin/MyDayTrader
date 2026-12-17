@@ -1,0 +1,52 @@
+# PROJECT-RULES.md
+
+MyDayTrader 프로젝트에만 해당하는 기준이다. 범용 기준인 `CLAUDE.md`, 언어 기준인 `PYTHON-RULES.md`와 함께 따른다.
+
+## 1. 저장소 구성
+
+- 원격 저장소는 `origin`(`git@github.com:namacin/MyDayTrader.git`)이다.
+- `.venv/`, `.env`, `graphify-out/`, `runtime/`(로그 파일)는 로컬 생성물이므로 Git에 포함하지 않는다(`.gitignore`).
+- `../MyBrokers` 폴더가 옆에 있어야 `uv sync`가 된다(editable 의존성).
+
+## 2. 함께 갱신할 프로젝트 문서
+
+- 기능을 추가·수정·삭제하면 `docs/features.md`, `README.md`, `docs/current-work-status.md`를 같은 작업에서 갱신한다(`CLAUDE.md` 4절).
+- `dashboard.toml`의 부품 `topic`과 `src/mydaytrader/dashlink.py`의 `data()` 키는 함께 고친다.
+
+## 3. 브랜치 표
+
+작업 순서와 머지 방식은 `CLAUDE.md` 5절을 따른다.
+
+| 작업 주제 | 브랜치 |
+| --- | --- |
+| 코드를 만들고 고치고 지우는 작업(`src/`, `tests/`, `dashboard.toml`, `pyproject.toml`·`uv.lock`) | `develop` |
+| 단순한 문서 작업(코드 변경이 없는 문서 수정) | `main`(직접 작업) |
+| 프로젝트 운영(규칙 문서, 브랜치·커밋 절차, Git 설정) | `main`(직접 작업) |
+
+- 코드 작업에 딸린 문서 갱신(2절, `NOTE.md`)은 그 코드와 같은 커밋으로 `develop`에서 한다.
+- `main`에서 문서를 고친 뒤 `develop`으로 이동하면 먼저 `main`을 머지해온다(`git merge --no-ff main`).
+
+## 4. 코드 규칙
+
+```text
+MyDayTrader/
+├─ src/mydaytrader/   실제 패키지 코드(__init__.py의 main이 실행 진입점)
+├─ tests/             unittest. 실서버 없이 돈다
+├─ docs/              기능 목록, 규격 안내서, 작업 상태 기록
+└─ dashboard.toml     대시보드 등록 파일
+```
+
+- `src/` 밖에 실행 코드를 두지 않는다.
+- 주석과 docstring은 한국어로 쓴다. "무엇을"보다 "왜", "어떤 조건에서 위험한지"를 적는다.
+
+## 5. 테스트·검증
+
+커밋 전에 순서대로 실행한다. 하나라도 실패하면 커밋하지 않는다.
+
+| 순서 | 종류 | 명령 | 통과 기준 |
+| --- | --- | --- | --- |
+| 1 | 테스트 | `uv run python -X utf8 -m unittest discover -s tests -q` | 전부 `OK` |
+| 2 | 린트 | `uvx pyflakes src tests` | 출력 없음 |
+
+- 표준 라이브러리 `unittest`를 쓴다. 실서버(게이트웨이·증권사) 없이 돌아야 한다.
+- 실제 게이트웨이·대시보드와 붙여 볼 때는 임시 ipc 폴더(`--ipc-dir`)를 써서 떠 있는 것과 섞이지 않게 한다.

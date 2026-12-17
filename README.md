@@ -70,6 +70,7 @@ docs/guide-c.md          C 구현 안내서(MyZeroMQ 저장소에서 복사. 원
 ## 문서
 
 - `docs/features.md` 지금 구현되어 있는 기능 목록
+- `CLAUDE.md` 작업 절차, `PROJECT-RULES.md` 프로젝트 규칙(브랜치 표, 테스트 명령), `PYTHON-RULES.md` 파이썬 규칙
 - `docs/guide-c.md` 소비자(C) 구현 안내서, `docs/current-work-status.md` 작업 상태, `NOTE.md` 작업 노트
 
 ## 테스트

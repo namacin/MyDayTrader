@@ -1,5 +1,12 @@
 # 작업 상태
 
+## 2026-12-17 프로젝트 규칙과 develop 브랜치
+
+- 완료 범위: `PROJECT-RULES.md`를 만들었다(저장소 구성, 함께 갱신할 문서, 브랜치 표, 폴더 구조, 테스트·검증 명령). `develop` 브랜치를 만들었다.
+  코드 작업은 `develop`, 단순한 문서 작업과 규칙 문서는 `main`에서 한다. 코드는 바꾸지 않았다.
+- 변경 파일: `PROJECT-RULES.md`(새로 만듦), `README.md`, `NOTE.md`, 이 문서.
+- 미완료 항목: 없음.
+
 ## 2026-12-17 MyGateway 샘플 C 기능 구현
 
 - 완료 범위: MyGateway 의 확인용 샘플 C(`src/mygateway/sample.py`)가 하는 일을 이 프로그램의 소비자에 그대로 구현했다.
