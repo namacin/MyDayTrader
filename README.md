@@ -19,18 +19,36 @@ uv run mydaytrader --id c.day2 --topic random --interval 0.5
 | `--id` | `c.daytrader` | 노드 id. 다른 C와 겹치면 안 된다(`p`, `d`, `cli.`으로 시작하는 id 는 쓸 수 없다). |
 | `--topic` | `time` | P에 요청할 데이터 이름. 어떤 topic 이 있는지는 P가 정한다. |
 | `--interval` | `1.0` | 요청 주기(초). |
+| `--dashboard` | 없음 | MyDashboard2 등록 파일(`dashboard.toml`). 주면 그 `[link]` 주소로 상태·명령 소켓을 연다. |
 | `--ipc-dir` | `$MYZEROMQ_IPC_DIR` 또는 `/tmp/myzeromq-<uid>` | ipc 소켓 폴더. P·D와 같아야 한다. |
 
 P와 D는 따로 띄운다(예: MyZeroMQ 저장소의 `uv run myzeromq d`, `uv run myzeromq p`). 띄우는 순서는 상관없다.
 상태 확인과 제어는 D를 거친다(`uv run myzeromq status c.daytrader`, `uv run myzeromq ctl c.daytrader pause`).
+
+## MyDashboard2 모듈
+
+이 폴더의 `dashboard.toml`이 MyDashboard2 등록 파일이다. 대시보드의 `mydashboard2.toml` `[modules] paths`에 이 폴더를 적고
+대시보드를 다시 시작하면 "데이트레이딩" 모듈로 나타난다(규격: MyDashboard2 저장소의 `docs/module-guide.md`).
+
+| 대시보드에서 | 일어나는 일 |
+| --- | --- |
+| 실행 | `uv run mydaytrader --dashboard dashboard.toml`을 띄운다 |
+| 정지 / 시작 | 프로세스는 그대로 두고 P로 보내는 요청만 멈춘다 / 다시 보낸다(C의 `paused` / `running`) |
+| 종료 | `SIGTERM`. D에 `stopped`를 보고하고 끝난다 |
+| 상태 표시 | 1초마다 상태와 숫자 셋(요청·수신·오류)을 발행한다 |
+
+MyZeroMQ 의 D 연결(`d.ipc`)과는 별개의 통로다. 대시보드에는 모듈(`mydaytrader`)과 노드(`c.daytrader`) 양쪽으로 보인다.
 
 ## 구조
 
 ```text
 src/mydaytrader/
 ├─ __init__.py    진입점(main)
-└─ consumer.py    C: 소켓 두 개(P용·D용), 데이터 요청·수신, 상태 보고, 제어 처리, 명령줄
+├─ consumer.py    C: 소켓 두 개(P용·D용), 데이터 요청·수신, 상태 보고, 제어 처리, 명령줄
+└─ dashlink.py    MyDashboard2 모듈 연결: 상태 발행(PUB), start·stop 명령(REP)
+dashboard.toml           MyDashboard2 등록 파일(id, 실행 명령, 소켓 주소)
 tests/test_consumer.py   가짜 P·D를 임시 ipc 폴더에 띄워 데이터·상태·제어 확인
+tests/test_dashlink.py   대시보드 쪽 소켓(SUB·REQ)으로 상태 발행과 명령 확인
 docs/guide-c.md          C 구현 안내서(MyZeroMQ 저장소에서 복사. 원본은 그쪽 docs/protocol.md)
 ```
 
@@ -44,6 +62,11 @@ docs/guide-c.md          C 구현 안내서(MyZeroMQ 저장소에서 복사. 원
 | `received` / `errors` | 받은 `data` / 받은 `error` |
 | `timeout` | 3초 안에 답이 없던 요청 |
 | `unmatched` / `bad` | 내 요청의 답이 아닌 메시지 / 규격에 맞지 않는 메시지 |
+
+## 문서
+
+- `docs/features.md` 지금 구현되어 있는 기능 목록
+- `docs/guide-c.md` 소비자(C) 구현 안내서, `docs/current-work-status.md` 작업 상태, `NOTE.md` 작업 노트
 
 ## 테스트
 

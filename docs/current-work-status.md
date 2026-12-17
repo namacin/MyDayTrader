@@ -1,6 +1,27 @@
 # 작업 상태
 
-## 2026-12-17
+## 2026-12-17 기능 목록 문서
+
+- 완료 범위: 지금 구현된 기능을 `docs/features.md`에 정리했다. `CLAUDE.md` 4절에 이 문서를 함께 갱신할 문서로 더했다. 코드는 바꾸지 않았다.
+- 변경 파일: `docs/features.md`(새로 만듦), `CLAUDE.md`, `README.md`, `NOTE.md`.
+- 검증 결과: 문서의 값(옵션 기본값, `counters` 이름, 상태값, 명령)을 `consumer.py`·`dashlink.py`·`dashboard.toml`과 대조했다.
+
+## 2026-12-17 MyDashboard2 모듈 연결
+
+- 완료 범위: MyDashboard2 의 모듈 규격(`docs/module-guide.md` 4.1절, ZeroMQ)대로 붙는다. 대시보드가 프로세스를 띄우고 끄며, 상태를 보고 `start`·`stop`을 보낸다.
+- 변경 파일: `dashboard.toml`(새로 만듦), `src/mydaytrader/dashlink.py`(새로 만듦), `src/mydaytrader/consumer.py`(`link` 인자, `--dashboard` 옵션),
+  `tests/test_dashlink.py`(새로 만듦), `README.md`, `NOTE.md`. 코드는 MyScalpingTrader 의 같은 파일을 이름만 바꿔 옮겼다.
+- 실행 흐름: `--dashboard dashboard.toml`을 주면 `[link]`의 `pub`(PUB)·`control`(REP) 주소를 bind 한다.
+  1초마다 `status`(C의 `running` → `running`, `paused` → `idle`, 숫자: 요청·수신·오류)를 발행한다.
+  `stop` 명령은 C를 `paused`로, `start`는 `running`으로 바꾼다. 옵션이 없으면 전과 똑같이 C로만 돈다.
+- 검증 결과:
+  - `uv run python -X utf8 -m unittest discover -s tests`: 8개 OK. `uvx pyflakes src tests`: 출력 없음.
+  - MyDashboard2 의 실제 코드(`load_module`·`ProgramProcess`·`ZmqLink`)로 확인: 이 폴더의 `dashboard.toml`이 오류 없이 읽힌다.
+    소켓·ipc 폴더만 임시 경로로 바꾼 복사본으로 실행 → `running` 수신 → `stop`(`idle`) → `start`(`running`) → 모르는 명령 `ok: false` → 종료(`SIGTERM`으로 스스로 끝남).
+- 미완료 항목: 떠 있는 대시보드(8810)를 다시 시작하지 않아 화면에서는 보지 못했다.
+- 알려진 위험: 소켓 파일이 `/tmp/mydashboard2-mydaytrader-*.sock`으로 고정이라 같은 PC에서 둘을 띄우면 나중 것이 주소를 빼앗는다.
+
+## 2026-12-17 초기 구성과 소비자(C)
 
 기준일: 2026-12-17
 
@@ -39,7 +60,7 @@
 
 - 매매 로직이 없다. 받은 데이터는 로그로 찍고 `Consumer.last`에 넣어 둘 뿐이다.
 - 실제 P가 정해지지 않아 topic 은 샘플 P의 `time`이 기본값이다.
-- `PROJECT-RULES.md`(브랜치 표 등)가 없다. 첫 커밋은 `main`에 있고 push 는 하지 않았다.
+- `PROJECT-RULES.md`(브랜치 표 등)가 없다. 첫 커밋(`febf721`)은 `main`에 있고 push 했다.
 - D를 끈 상태에서의 동작과 `SIGINT` 종료는 실제 프로세스로는 확인하지 않았다(P·D가 없는 경우는 테스트에 있다).
 
 ### 알려진 위험

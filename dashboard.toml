@@ -1,0 +1,13 @@
+# MyDashboard2 등록 파일. 규격: MyDashboard2 저장소의 docs/module-guide.md
+# 대시보드의 mydashboard2.toml [modules] paths 에 이 폴더를 적으면 붙는다.
+id = "mydaytrader"
+name = "데이트레이딩"
+description = "MyZeroMQ 규격의 소비자(C). 지금은 P에 데이터를 요청해 받는 뼈대만 있다"
+icon = "trending_up"
+# 이 폴더를 현재 폴더로 해서 실행된다. --dashboard 로 아래 [link] 주소를 읽어 연다.
+command = ["uv", "run", "mydaytrader", "--dashboard", "dashboard.toml"]
+
+[link]
+kind = "zmq"
+pub = "ipc:///tmp/mydashboard2-mydaytrader-pub.sock"           # 이 프로그램이 PUB 로 bind(상태 발행)
+control = "ipc:///tmp/mydashboard2-mydaytrader-control.sock"   # 이 프로그램이 REP 로 bind(start·stop 명령)

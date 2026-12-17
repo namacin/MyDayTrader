@@ -12,11 +12,14 @@ import os
 import re
 import signal
 import time
+import tomllib
 import uuid
 from pathlib import Path
 
 import zmq
 import zmq.asyncio
+
+from mydaytrader import dashlink
 
 log = logging.getLogger(__name__)
 
@@ -77,6 +80,7 @@ class Consumer:
     """소비자 노드 하나. run() 이 stop 명령이나 stop() 호출까지 돈다."""
 
     commands = list(STATES)  # status 에 실어 보내는, 이 노드가 받는 명령 목록
+    link_interval = 1.0  # MyDashboard2 로 상태를 발행하는 주기(초)
 
     def __init__(
         self,
@@ -86,16 +90,19 @@ class Consumer:
         ipc_path: str | None = None,
         heartbeat: float = 1.0,
         kind: str = "daytrader",
+        link: dict | None = None,
     ) -> None:
         """node_id: 다른 C와 겹치지 않는 id. topic: P에 요청할 데이터 이름(P가 정한다).
 
         interval: 요청 주기(초). ipc_path: ipc 폴더(None 이면 ipc_dir 의 기본값).
         heartbeat: 상태 보고 주기(초). kind: D 화면에 보이는 종류 이름.
+        link: dashboard.toml 의 [link]. 주면 MyDashboard2 모듈로도 붙는다(dashlink.py). 없으면 C로만 돈다.
         """
         if not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", node_id) or node_id in ("p", "d") or node_id.startswith("cli."):
             raise ValueError(f"쓸 수 없는 노드 id 다: {node_id!r}")
         self.id = node_id
         self.kind = kind
+        self.link = link
         self.topic = topic
         self.interval = interval
         self.heartbeat = heartbeat
@@ -199,7 +206,9 @@ class Consumer:
 
     async def run(self) -> None:
         """정지 신호(stop 명령, stop() 호출)가 올 때까지 돈다. 작업이 예외로 죽으면 그 예외를 다시 던진다."""
-        coros = (self._stop.wait(), self._heartbeat(), self._control_loop(), self._request_loop(), self._receive_loop())
+        coros = [self._stop.wait(), self._heartbeat(), self._control_loop(), self._request_loop(), self._receive_loop()]
+        if self.link:
+            coros.append(dashlink.serve(self, self.link, self.link_interval))
         tasks = [asyncio.create_task(c) for c in coros]
         try:
             done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
@@ -223,11 +232,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--topic", default="time", help="P에 요청할 데이터 이름")
     parser.add_argument("--interval", type=float, default=1.0, help="요청 주기(초)")
     parser.add_argument("--ipc-dir", help="ipc 소켓 폴더(기본: $MYZEROMQ_IPC_DIR 또는 /tmp/myzeromq-<uid>)")
+    parser.add_argument("--dashboard", metavar="FILE", help="MyDashboard2 등록 파일(dashboard.toml). 주면 그 [link] 주소로 상태·명령 소켓을 연다")
     opt = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
 
+    link = None
+    if opt.dashboard:
+        try:
+            link = tomllib.loads(Path(opt.dashboard).read_text(encoding="utf-8"))["link"]
+        except (OSError, ValueError, KeyError) as error:  # 파일 없음, TOML 문법 오류, [link] 없음
+            print(f"시작하지 못했다: {opt.dashboard} 를 읽지 못했다({error!r})")
+            return 1
+
     async def go() -> None:
-        node = Consumer(opt.id, opt.topic, opt.interval, opt.ipc_dir)  # 소켓이 이벤트 루프에 묶이므로 루프 안에서 만든다
+        node = Consumer(opt.id, opt.topic, opt.interval, opt.ipc_dir, link=link)  # 소켓이 이벤트 루프에 묶이므로 루프 안에서 만든다
         for sig in (signal.SIGINT, signal.SIGTERM):
             asyncio.get_running_loop().add_signal_handler(sig, node.stop)
         await node.run()
