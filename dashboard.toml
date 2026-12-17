@@ -11,8 +11,8 @@ standard_commands = true                # 개요에 시작·정지 버튼을 낸
 
 [link]
 kind = "zmq"
-pub = "ipc:///tmp/mydashboard2-mydaytrader-pub.sock"           # 이 프로그램이 PUB 로 bind(상태 발행)
-control = "ipc:///tmp/mydashboard2-mydaytrader-control.sock"   # 이 프로그램이 REP 로 bind(start·stop 명령)
+pub = "ipc:///tmp/mydashboard-mydaytrader-pub.sock"           # 이 프로그램이 PUB 로 bind(상태 발행)
+control = "ipc:///tmp/mydashboard-mydaytrader-control.sock"   # 이 프로그램이 REP 로 bind(start·stop 명령)
 
 [[pages]]                               # 서브메뉴 "시세" (/m/mydaytrader/quotes)
 id = "quotes"

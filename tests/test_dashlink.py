@@ -5,6 +5,7 @@ import json
 import logging
 import shutil
 import tempfile
+from pathlib import Path
 import unittest
 
 import zmq
@@ -25,6 +26,8 @@ class DashlinkTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.dir = tempfile.mkdtemp(prefix="mdt")
         link = {"pub": f"ipc://{self.dir}/pub.sock", "control": f"ipc://{self.dir}/control.sock"}
+        for name in ("pub.sock", "control.sock"):  # 지난 실행이 남긴 파일이 있어도 새로 만들어 뜬다
+            Path(self.dir, name).write_text("stale")
         self.p = Consumer("c.t", ["000001", "000002"], 1, 3600, self.dir, 0.1, link=link)  # P는 없다: 구독은 실패하고 held 는 빈 채다
         self.p.link_interval = 0.1
         self.task = asyncio.create_task(self.p.run())
@@ -59,6 +62,7 @@ class DashlinkTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_status_and_commands(self):
         msg = await self.state("running")
+        self.assertTrue(Path(self.dir, "pub.sock").is_socket() and Path(self.dir, "control.sock").is_socket())
         self.assertEqual(msg["type"], "status")
         self.assertEqual(set(msg["metrics"]), {"구독 종목", "받은 시세", "잘못 온 시세"})
 

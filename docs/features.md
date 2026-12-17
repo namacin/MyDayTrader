@@ -87,7 +87,7 @@ P가 밀어 주는 시세는 `re`가 없는 `data`다. `body.topic`은 `trade`(�
 | 항목 | 동작 |
 | --- | --- |
 | 등록 | `dashboard.toml`: id `mydaytrader`, 이름 "데이트레이딩", 실행 명령 `uv run --no-active mydaytrader --dashboard dashboard.toml`, `standard_commands = true`(시작·정지 버튼) |
-| 소켓 | `[link]`의 `pub`(PUB)와 `control`(REP)을 bind 한다. 주소는 `/tmp/mydashboard2-mydaytrader-{pub,control}.sock` |
+| 소켓 | `[link]`의 `pub`(PUB)와 `control`(REP)을 bind 한다. 주소는 `/tmp/mydashboard-mydaytrader-{pub,control}.sock`. 실행할 때마다 남아 있던 소켓 파일을 지우고 새로 만든다 |
 | 상태 발행 | 1초마다, 그리고 명령을 처리한 직후 `status`와 페이지 데이터(3.1절)를 발행한다 |
 | 상태값 | C의 `running` → `running`("종목을 구독해 시세를 받고 있어요"), `paused` → `idle`("종목 교체를 멈췄어요"), 그 밖 → `idle` |
 | 숫자(`metrics`) | 구독 종목, 받은 시세, 잘못 온 시세 |
