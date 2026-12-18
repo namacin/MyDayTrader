@@ -68,6 +68,9 @@ tests/test_settings.py   임시 폴더의 settings.toml·.env 로 두 파일의 
 docs/guide-c.md          C 구현 안내서(MyZeroMQ 저장소에서 복사. 원본은 그쪽 docs/protocol.md)
 ```
 
+규약의 도우미(메시지 만들기·검사, 기다리지 않고 보내기, DEALER 소켓 만들기)와 대시보드 연결의 PUB·REP 소켓 다루기는 이 저장소에 없다.
+MyZeroMQ 라이브러리(`myzeromq.protocol`·`myzeromq.pubrep`, `pyproject.toml`에 GitHub 태그 `v0.2.0`)를 불러 쓴다. `uv sync`에 그 저장소를 읽는 SSH 키가 필요하다.
+
 흐름: `DEALER` 두 개(identity = 노드 id)로 `p.ipc`와 `d.ipc`에 붙는다. 메시지는 프레임 하나짜리 JSON 이다.
 `subscribe`·`unsubscribe` 요청(`data_req`)을 보내고 `re`가 그 요청의 `id`인 답을 10초 기다린다.
 `re`가 없는 `data`는 게이트웨이가 밀어 준 시세(`trade`·`orderbook`)다. 자세한 동작은 `docs/features.md`.

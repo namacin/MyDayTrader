@@ -248,13 +248,23 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "mybrokers" },
+    { name = "myzeromq" },
     { name = "pyzmq" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "mybrokers", editable = "../MyBrokers" },
+    { name = "myzeromq", git = "ssh://git@github.com/namacin/MyZeroMQ?tag=v0.2.0" },
     { name = "pyzmq", specifier = ">=27.3.0" },
+]
+
+[[package]]
+name = "myzeromq"
+version = "0.2.0"
+source = { git = "ssh://git@github.com/namacin/MyZeroMQ?tag=v0.2.0#d0c7dd6eecc8098b6e3a141cc55f43fd503d466e" }
+dependencies = [
+    { name = "pyzmq" },
 ]
 
 [[package]]

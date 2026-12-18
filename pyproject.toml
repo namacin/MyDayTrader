@@ -9,6 +9,7 @@ authors = [
 requires-python = ">=3.13"
 dependencies = [
     "mybrokers",
+    "myzeromq",
     "pyzmq>=27.3.0",
 ]
 
@@ -21,3 +22,4 @@ build-backend = "uv_build"
 
 [tool.uv.sources]
 mybrokers = { path = "../MyBrokers", editable = true }
+myzeromq = { git = "ssh://git@github.com/namacin/MyZeroMQ", tag = "v0.2.0" }
