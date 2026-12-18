@@ -17,11 +17,14 @@
 - 이름 정리: 코드 주석·문서·소켓 주소의 MyDashboard(2) 를 MyOrganizer 로 바꿈.
 - 설정 파일 `settings.toml`의 `[env_files]`의 `broker`로 증권사 키 파일 위치 지정(기본 `../.key_env`): `src/mydaytrader/settings.py`의 `load`, `--settings` 옵션.
 - 데이터베이스 접속 정보를 증권사 키와 다른 파일에서 읽음: `settings.toml`의 `[env_files]`의 `sys`(기본 이 폴더의 `.sys_env`, 키는 `DB_HOST` 등, 견본 `.sys_env.example`). 테스트 14개 OK.
+- ZeroMQ 도우미를 MyZeroMQ 라이브러리로 교체(`develop`, 2026-12-18): `consumer.py`의 `ipc_dir`·`make`·`decode`·`send`·`_dealer` 삭제 → `myzeromq.protocol`,
+  `dashlink.py`의 `serve()` → `myzeromq.pubrep.serve`(`handle()`은 JSON 으로 푼 값을 받는다). 테스트 14개 OK, 임시 폴더에서 샘플 D·P에 붙여 확인. 돌고 있는 프로그램은 다시 띄우지 않았다.
 
 ## 진행 중 (중간에 멈춘 곳)
 - 없음. 설정 파일(`settings.toml`의 `[env_files]`) 작업(`develop`)까지 `main`에 머지하고 `develop`·`main`을 GitHub(`origin`)로 push 했다.
 
 ## 다음에 할 일 (우선순위 순)
+0. 대시보드 설정 화면의 사용 스위치로 이 프로그램을 껐다 켜서 새 코드(라이브러리 사용)로 띄우고, 게이트웨이에서 시세를 받는지·현황과 모듈 화면이 전과 같은지 본다.
 1. 장중에 실제 게이트웨이(토스)에 붙여 시세 표의 칸과 `잘못 온 시세 0`을 확인.
 2. 대시보드(8810) 설정 화면의 "설정 다시 읽기"를 누르고(소켓 주소가 바뀌었다. 떠 있는 `mydaytrader`도 껐다 켠다) "데이트레이딩" 모듈과 서브메뉴 "시세"가 나오는지, 시작·정지가 듣는지 확인.
 3. 비밀값 파일 두 개 만들기(사용자가 한다): 프로젝트 폴더에 `.sys_env`(`.sys_env.example` 복사), 한 단계 위에 `.key_env`(증권사 키).
@@ -37,6 +40,9 @@
 - 코드 작업은 `develop`, 단순한 문서 작업과 규칙 문서는 `main`에서 한다(사용자 지시, `PROJECT-RULES.md` 3절).
 
 ## 주의할 점 / 알려진 문제
+- 규약의 도우미(`make`·`decode`·`send`·`dealer`)와 대시보드 연결의 소켓 코드는 MyZeroMQ 라이브러리(GitHub 태그 `v0.2.0`)에 있다. API 는 `/home/namacin/MyProjects/MyZeroMQ/README.md`의 "라이브러리로 쓰기".
+  `make()`에 답할 요청 id 는 키워드 `re=`로 준다(넷째 자리에 그냥 주면 오류가 난다). `uv sync`에 GitHub 의 MyZeroMQ 저장소를 읽는 SSH 키가 필요하다.
+  시험 실행은 임시 `dashboard.toml`로 한다: `pubrep.serve`가 bind 전에 소켓 파일을 지우므로, 진짜 `dashboard.toml`로 하나 더 띄우면 떠 있는 프로그램의 소켓 파일이 지워진다.
 - ipc 폴더는 P·D와 같아야 한다(`MYZEROMQ_IPC_DIR` 또는 `--ipc-dir`, 기본 `/tmp/myzeromq-<uid>`).
 - 노드 id(기본 `c.daytrader`)가 다른 C와 겹치면 먼저 붙은 쪽이 답을 받지 못한다.
 - `dashlink.py`의 `status`·`handle`·`serve`는 MyScalpingTrader 것과 같은 코드다(`STATES`·`COMMANDS`의 문구, `data()`, 페이지는 이쪽 것이다). 공통 부분을 고치면 다른 쪽도 맞춘다.

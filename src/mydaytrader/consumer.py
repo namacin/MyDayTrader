@@ -9,7 +9,6 @@ P나 D가 꺼져 있어도 죽지 않고, 다시 뜨면 ZeroMQ 가 알아서 다
 import argparse
 import asyncio
 import itertools
-import json
 import logging
 import os
 import random
@@ -17,69 +16,19 @@ import re
 import signal
 import time
 import tomllib
-import uuid
 from pathlib import Path
 
-import zmq
 import zmq.asyncio
+from myzeromq.protocol import dealer, decode, make, send  # 규약의 도우미는 MyZeroMQ 라이브러리 것을 쓴다
 
 from mydaytrader import dashlink, settings
 
 log = logging.getLogger(__name__)
 
-VERSION = 1
 REPLY_TIMEOUT = 10.0  # 요청의 답을 기다리는 시간(초). 게이트웨이는 증권사 응답을 최대 5초 기다리고 요청을 하나씩 처리한다
 # 기본 종목 묶음(거래가 많아 장중에 시세가 자주 온다). 실행할 때마다 순서를 섞어 프로그램마다 다른 종목부터 구독한다.
 CODES = ["005930", "000660", "035420", "005380", "000270", "051910", "035720", "068270", "105560", "055550", "006400", "012330"]
 STATES = {"pause": "paused", "resume": "running", "stop": "stopping"}  # 표준 제어 명령 → 바뀌는 상태
-
-
-def ipc_dir(path: str | None = None) -> Path:
-    """ipc 소켓 파일을 두는 폴더를 돌려준다. P·D와 같은 폴더여야 한다.
-
-    path: 폴더를 직접 지정. None 이면 환경변수 MYZEROMQ_IPC_DIR, 그것도 없으면 /tmp/myzeromq-<uid>.
-    """
-    chosen = path or os.environ.get("MYZEROMQ_IPC_DIR")
-    folder = Path(chosen or f"/tmp/myzeromq-{os.getuid()}")
-    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-    # /tmp 는 누구나 쓸 수 있어서, 남이 먼저 만들어 둔 폴더면 제어 명령을 가로챌 수 있다.
-    if not chosen and folder.stat().st_uid != os.getuid():
-        raise RuntimeError(f"다른 사용자가 만든 폴더다: {folder}")
-    return folder
-
-
-def make(kind: str, src: str, body: dict, reply_to: str | None = None) -> dict:
-    """메시지 하나를 만든다. kind: 메시지 종류. src: 내 노드 id. reply_to: 답하는 요청의 id(`re` 필드)."""
-    msg = {"v": VERSION, "type": kind, "id": uuid.uuid4().hex, "src": src, "ts": time.time(), "body": body}
-    if reply_to:
-        msg["re"] = reply_to
-    return msg
-
-
-def decode(raw: bytes) -> dict | None:
-    """받은 프레임을 메시지로 바꾼다. 규격에 맞지 않으면 None(받은 쪽은 버리고 계속 돈다)."""
-    try:
-        msg = json.loads(raw)
-    except ValueError:  # JSON 오류와 UTF-8 오류 둘 다 ValueError 다
-        return None
-    ok = (
-        isinstance(msg, dict)
-        and msg.get("v") == VERSION
-        and isinstance(msg.get("type"), str)
-        and isinstance(msg.get("id"), str)
-        and isinstance(msg.get("body"), dict)
-    )
-    return msg if ok else None
-
-
-async def send(sock: zmq.asyncio.Socket, msg: dict) -> bool:
-    """기다리지 않고 보낸다. 상대가 꺼져 있어 못 보내면 False(그 메시지는 버린다)."""
-    try:
-        # flags 는 키워드로 줘야 zmq.asyncio 가 "기다리지 않음"으로 알아본다.
-        await sock.send(json.dumps(msg, ensure_ascii=False).encode(), flags=zmq.NOBLOCK)
-        return True
-    except zmq.ZMQError:
-        return False
 
 
 class Consumer:
@@ -101,7 +50,7 @@ class Consumer:
     ) -> None:
         """node_id: 다른 C와 겹치지 않는 id. codes: 돌려 가며 구독할 종목 묶음(count 보다 많아야 바꿀 종목이 있다).
 
-        count: 동시에 구독할 종목 수. interval: 종목 하나를 바꾸는 주기(초). ipc_path: ipc 폴더(None 이면 ipc_dir 의 기본값).
+        count: 동시에 구독할 종목 수. interval: 종목 하나를 바꾸는 주기(초). ipc_path: ipc 폴더(None 이면 $MYZEROMQ_IPC_DIR 또는 /tmp/myzeromq-<uid>).
         heartbeat: 상태 보고 주기(초). kind: D 화면에 보이는 종류 이름.
         link: dashboard.toml 의 [link]. 주면 MyOrganizer 모듈로도 붙는다(dashlink.py). 없으면 C로만 돈다.
         """
@@ -125,19 +74,10 @@ class Consumer:
         self.stray = 0                 # 잘못 온 시세 수: 구독하지 않은 종목이거나 받는 쪽(dst)이 내가 아니다. 0이어야 정상이다
         self._waiting: dict[str, asyncio.Future] = {}  # 요청 id → 그 답을 기다리는 Future
         self.ctx = zmq.asyncio.Context()
-        folder = ipc_dir(ipc_path)
-        self.p = self._dealer(f"ipc://{folder}/p.ipc")
-        self.d = self._dealer(f"ipc://{folder}/d.ipc")
+        # DEALER 소켓 둘. 소켓 identity 가 곧 노드 id 다(P와 D는 src 가 아니라 이 값으로 나를 알아본다)
+        self.p = dealer(self.ctx, self.id, "p", ipc_path)
+        self.d = dealer(self.ctx, self.id, "d", ipc_path)
         self._stop = asyncio.Event()
-
-    def _dealer(self, address: str) -> zmq.asyncio.Socket:
-        sock = self.ctx.socket(zmq.DEALER)
-        sock.setsockopt(zmq.IDENTITY, self.id.encode())  # P와 D는 src 가 아니라 이 값으로 나를 알아본다
-        # 상대가 꺼져 있는 동안 메시지를 쌓아 두지 않는다(켜지는 순간 묵은 요청이 쏟아지는 것을 막는다).
-        sock.setsockopt(zmq.IMMEDIATE, 1)
-        sock.setsockopt(zmq.LINGER, 200)
-        sock.connect(address)
-        return sock
 
     def count(self, name: str) -> None:
         self.counters[name] = self.counters.get(name, 0) + 1
@@ -159,7 +99,7 @@ class Consumer:
             "counters": self.counters,
             "detail": {"held": self.held, "received": sum(self.got.values()), "stray": self.stray},
         }
-        return await send(self.d, make("status", self.id, body, reply_to))
+        return await send(self.d, make("status", self.id, body, re=reply_to))
 
     async def _ask(self, topic: str, code: str) -> bool:
         """subscribe 또는 unsubscribe 요청 하나를 보내고 답을 기다린다. 반환: 성공(data 로 답이 옴) 여부."""
@@ -296,7 +236,7 @@ class Consumer:
                 log.info("%s ctl %s -> %s", self.id, cmd, self.state if new else "unknown cmd")
                 # 모르는 명령에도 반드시 답한다(답이 없으면 D가 2초 뒤 timeout 으로 처리한다).
                 ack = {"ok": bool(new), "message": "" if new else f"unknown cmd: {cmd}", "state": self.state}
-                await send(self.d, make("ack", self.id, ack, msg["id"]))
+                await send(self.d, make("ack", self.id, ack, re=msg["id"]))
                 await self.send_status()  # 바뀐 상태가 다음 주기를 기다리지 않고 D에 보이게
                 if self.state == "stopping":
                     self._stop.set()

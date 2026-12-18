@@ -11,7 +11,9 @@ import unittest
 import zmq
 import zmq.asyncio
 
-from mydaytrader.consumer import Consumer, decode, make
+from myzeromq.protocol import decode, make
+
+from mydaytrader.consumer import Consumer
 
 ME = b"c.t"
 CODES = ["000001", "000002", "000003", "000004"]
@@ -27,7 +29,7 @@ def tearDownModule():
 
 class DecodeTest(unittest.TestCase):
     def test_decode(self):
-        msg = make("ctl", "d", {"cmd": "stop"}, "r1")
+        msg = make("ctl", "d", {"cmd": "stop"}, re="r1")
         self.assertEqual(decode(json.dumps(msg).encode()), msg)
         for bad in (b"x", b"\xff", b"[]", b'{"v": 2, "type": "ctl", "id": "a", "body": {}}', b'{"v": 1, "type": "ctl", "id": "a"}'):
             self.assertIsNone(decode(bad))
@@ -70,10 +72,10 @@ class FlowTest(unittest.IsolatedAsyncioTestCase):
             req = json.loads(raw)
             topic, code = req["body"]["topic"], req["body"]["params"]["code"]
             if code == "999999":
-                reply = make("error", "p", {"code": "bad_params", "message": "no"}, req["id"])
+                reply = make("error", "p", {"code": "bad_params", "message": "no"}, re=req["id"])
             else:
                 (self.subs.add if topic == "subscribe" else self.subs.discard)(code)
-                reply = make("data", "p", {"topic": topic, "payload": {"code": code, "subscribers": 1}}, req["id"])
+                reply = make("data", "p", {"topic": topic, "payload": {"code": code, "subscribers": 1}}, re=req["id"])
             await self.p.send_multipart([ident, json.dumps(reply | {"dst": "c.t"}).encode()])
 
     async def push(self, topic: str, payload, dst: str = "c.t") -> None:

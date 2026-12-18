@@ -1,5 +1,22 @@
 # 작업 상태
 
+## 2026-12-18 ZeroMQ 도우미 코드를 MyZeroMQ 라이브러리로 교체(`develop`)
+
+- 완료 범위: 따로 적어 둔 도우미 코드를 MyZeroMQ 라이브러리(GitHub 태그 `v0.2.0`) 것으로 바꿨다. 동작과 통신 규격은 그대로다.
+  - `consumer.py`: `ipc_dir`·`make`·`decode`·`send` 함수와 `Consumer._dealer`를 지우고 `myzeromq.protocol`의 `dealer`·`decode`·`make`·`send`를 쓴다.
+    `make()`에 답할 요청 id 를 넘기는 2곳(`send_status`, ack)을 `re=`로 맞췄다. 바꾸기 전에 비교했고 소켓 옵션(`IDENTITY`·`IMMEDIATE`·`LINGER 200`)과 오류 처리가 같았다.
+  - `Consumer`의 구조(상태 보고·제어 수신·요청 반복)는 그대로다. `myzeromq.Node`를 상속하지 않는다.
+  - `dashlink.py`: `serve()`의 PUB·REP 소켓 다루기를 `myzeromq.pubrep.serve` 호출로 바꿨다. `handle()`은 바이트 대신 JSON 으로 푼 값(깨진 JSON 이면 `None`)을 받는다.
+  - `pyzmq`는 `consumer.py`가 `zmq.asyncio.Context`를 직접 만들어서 의존성에 남겼다.
+- 변경 파일: `pyproject.toml`·`uv.lock`(`myzeromq` 추가), `src/mydaytrader/consumer.py`·`dashlink.py`, `tests/test_consumer.py`(`decode`·`make`를 라이브러리에서 가져오고 `re=`로), `NOTE.md`, 이 문서.
+- 프로그램 구조 또는 실행 흐름: 흐름은 같다. 달라진 것은 도우미 코드의 위치뿐이다.
+- 검증 결과: `uv run python -X utf8 -m unittest discover -s tests -q` 14개 OK, `uvx pyflakes src tests` 출력 없음.
+  임시 ipc 폴더에 MyZeroMQ 의 샘플 D·P(`myzeromq d`·`myzeromq p`)를 띄우고 이 프로그램을 임시 `dashboard.toml`(주소도 임시)로 붙였다:
+  `myzeromq status`에 노드가 online 으로 보이고, 구독 요청에 P의 답(샘플 P는 `subscribe`를 몰라 `unknown_topic` 오류로 답한다)이 로그에 찍힌다.
+  pub 주소에서 `status`·`data.summary`·`data.quotes`가 나오고, `stop`·`start`는 ok, 모르는 명령·딕셔너리가 아닌 요청은 `모르는 명령이에요`로 답한다. `myzeromq ctl ... pause`·`stop`도 듣고 `stop` 뒤 프로세스가 끝난다.
+- 미완료 항목: 실제 게이트웨이에서 시세를 받는 것은 새 코드로 보지 않았다(돌고 있는 프로그램은 옛 코드 그대로 뒀다. 대시보드 설정 화면의 사용 스위치로 껐다 켜야 새 코드가 돈다).
+- 알려진 위험: `uv sync`에 GitHub 의 MyZeroMQ 저장소를 읽는 SSH 키가 필요하다. 상태 보고·제어 수신 코드는 여기에 따로 남아 있어, 규격의 그 부분이 바뀌면 이 저장소도 고쳐야 한다.
+
 ## 2026-12-18 비밀값 파일 이름 바꾸기: `.key_env`, `.db_env`(`develop`)
 
 - 완료 범위: 읽어 올 파일의 기본 이름을 바꿨다. 증권사 키 파일 `../.env` → `../.key_env`, 데이터베이스 설정 파일 `.env` → `.db_env`. 위치(한 단계 위 / 프로젝트 폴더)와 설정 항목 이름(`env_file`, `db_env_file`)은 그대로다.

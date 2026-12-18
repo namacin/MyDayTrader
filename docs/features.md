@@ -176,6 +176,7 @@ P가 밀어 주는 시세는 `re`가 없는 `data`다. `body.topic`은 `trade`(�
 | 패키지 | 쓰는 곳 |
 | --- | --- |
 | `pyzmq` | 2절, 3절의 소켓 |
+| `myzeromq`(MyZeroMQ 라이브러리, GitHub 태그 `v0.2.0`) | 2절의 규약 도우미(`make`·`decode`·`send`·`dealer`), 3절의 PUB·REP 소켓 다루기(`pubrep.serve`) |
 | `mybrokers`(`../MyBrokers`, editable) | 아직 쓰지 않는다 |
 
 ## 6. 테스트

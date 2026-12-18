@@ -4,11 +4,7 @@
 MyZeroMQ 규격의 D 연결(consumer.py 의 d 소켓)과는 별개다. 이쪽은 대시보드가 프로세스를 띄우고 끄는 "모듈"로 붙기 위한 것이다.
 """
 
-import asyncio
-import json
-from pathlib import Path
-
-import zmq
+from myzeromq import pubrep
 
 # C의 state → 모듈 규격의 (state, 화면에 보일 한 줄 설명). 표에 없는 값(stopping 등)은 idle 로 보낸다.
 STATES = {"running": ("running", "종목을 구독해 시세를 받고 있어요"), "paused": ("idle", "종목 교체를 멈췄어요")}
@@ -34,12 +30,12 @@ def data(node) -> dict:
     }
 
 
-def handle(node, raw: bytes) -> dict:
-    """명령 하나를 적용하고 응답을 만든다. 모르는 명령·깨진 JSON 에도 반드시 응답한다(REP 는 답해야 다음을 받는다)."""
-    try:
-        cmd = json.loads(raw).get("cmd")
-    except (ValueError, AttributeError):
-        cmd = None
+def handle(node, request) -> dict:
+    """명령 하나를 적용하고 응답을 만든다. 모르는 명령·깨진 JSON 에도 반드시 응답한다(REP 는 답해야 다음을 받는다).
+
+    request: pubrep.serve 가 JSON 으로 풀어 준 값. 깨진 JSON 이면 None 이다.
+    """
+    cmd = request.get("cmd") if isinstance(request, dict) else None
     if not isinstance(cmd, str) or cmd not in COMMANDS:
         return {"ok": False, "message": f"모르는 명령이에요: {cmd}"}
     if node.state not in STATES:  # 끝나는 중(stopping)인 노드를 다시 살리지 않는다
@@ -51,33 +47,13 @@ def handle(node, raw: bytes) -> dict:
 async def serve(node, link: dict, interval: float = 1.0) -> None:
     """link: dashboard.toml 의 [link](pub·control 주소). interval: 상태 발행 주기(초, 규격은 5초 이하).
 
+    소켓을 다루는 일(남은 소켓 파일 지우고 bind, 주기 발행, 명령에 답한 뒤 바로 한 번 더 발행)은 myzeromq.pubrep.serve 가 한다.
     소켓을 node.ctx 로 만들어서 노드가 끝날 때 함께 닫힌다.
     """
-    for address in (link["pub"], link["control"]):
-        # 실행할 때마다 소켓 파일을 새로 만든다: 지난 실행이 강제로 죽어 남긴 파일을 지우고 bind 한다(ipc 주소일 때만)
-        if address.startswith("ipc://"):
-            Path(address.removeprefix("ipc://")).unlink(missing_ok=True)
-    pub = node.ctx.socket(zmq.PUB)
-    pub.bind(link["pub"])
-    rep = node.ctx.socket(zmq.REP)
-    rep.bind(link["control"])
 
-    async def publish() -> None:
-        # 첫 프레임은 주제, 둘째 프레임이 규격 JSON
-        await pub.send_multipart([b"status", json.dumps(status(node)).encode()])
-        for topic, value in data(node).items():
-            message = {"type": "data", "topic": topic, "data": value}
-            await pub.send_multipart([f"data.{topic}".encode(), json.dumps(message).encode()])
+    def messages() -> list[tuple[str, dict]]:
+        # 첫 프레임이 될 주제와, 둘째 프레임이 될 규격 JSON
+        topics = [(f"data.{topic}", {"type": "data", "topic": topic, "data": value}) for topic, value in data(node).items()]
+        return [("status", status(node)), *topics]
 
-    async def report() -> None:
-        while True:
-            await publish()
-            await asyncio.sleep(interval)
-
-    async def control() -> None:
-        while True:
-            reply = handle(node, await rep.recv())
-            await rep.send(json.dumps(reply).encode())
-            await publish()  # 바뀐 상태가 다음 주기를 기다리지 않고 화면에 보이게
-
-    await asyncio.gather(report(), control())
+    await pubrep.serve(node.ctx, link["pub"], link["control"], messages, lambda request: handle(node, request), interval)
