@@ -1,0 +1,7 @@
+# 이 폴더의 .sys_env 로 복사한 뒤 값을 채운다(.sys_env 는 Git 에 넣지 않는다). 위치는 settings.toml 의 [env_files] sys 로 바꿀 수 있다.
+# 데이터베이스(MariaDB) 접속 정보. 증권사 키는 여기가 아니라 settings.toml 의 [env_files] broker(기본 ../.key_env)에 둔다.
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_USER=
+DB_PASSWORD=
+DB_NAME=

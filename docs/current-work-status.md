@@ -1,5 +1,52 @@
 # 작업 상태
 
+## 2026-12-18 비밀값 파일 이름 바꾸기: `.key_env`, `.db_env`(`develop`)
+
+- 완료 범위: 읽어 올 파일의 기본 이름을 바꿨다. 증권사 키 파일 `../.env` → `../.key_env`, 데이터베이스 설정 파일 `.env` → `.db_env`. 위치(한 단계 위 / 프로젝트 폴더)와 설정 항목 이름(`env_file`, `db_env_file`)은 그대로다.
+  아래 같은 날의 두 절에 적힌 `../.env`·`.env`·`.env.example`은 이 이름으로 바뀌었다.
+- 변경 파일: `settings.toml`, `src/mydaytrader/settings.py`(`ENV_FILE`, `DB_ENV_FILE`), `src/mydaytrader/consumer.py`(도움말), `.env.example` → `.db_env.example`,
+  `.gitignore`(`.key_env`, `.db_env` 추가: 전에는 `.env`만 막혀 있었다), `tests/test_settings.py`, `docs/features.md`, `README.md`, `PROJECT-RULES.md`, `NOTE.md`, 이 문서.
+- 검증 결과: 테스트 14개 OK, pyflakes 출력 없음. 실제 프로세스로 `증권사 키 파일 ../.key_env (파일이 없다)`, `데이터베이스 설정 없음, 설정 파일 .db_env (파일이 없다)`를 확인했다.
+  `git check-ignore`로 `.key_env`·`.db_env`가 Git 에서 빠지는 것을 확인했다.
+- 다시 바꿈(같은 날): 데이터베이스 설정 파일의 이름을 `.db_env` → `.sys_env`로 한 번 더 바꿨다(견본 `.sys_env.example`, `.gitignore`도 같이). 이 절과 아래 절들의 `.db_env`는 `.sys_env`로 읽는다.
+  테스트 14개 OK, pyflakes 출력 없음, 실제 프로세스로 `설정 파일 .sys_env (파일이 없다)` 확인, `git check-ignore`로 `.sys_env` 확인.
+- 설정 항목 이름도 바꿈(같은 날): `settings.toml`의 `env_file` → `broker_env_file`, `db_env_file` → `sys_env_file`. 코드의 이름도 맞췄다(`Settings.broker_env_file`·`sys_env_file`, `BROKER_ENV_FILE`·`SYS_ENV_FILE`).
+  옛 이름은 읽지 않는다. 이 절과 아래 절들의 `env_file`·`db_env_file`은 새 이름으로 읽는다. 테스트 14개 OK, pyflakes 출력 없음, 실제 프로세스로 시작 로그 확인.
+- 절로 묶음(같은 날): 두 항목을 `settings.toml`의 `[env_files]` 절 아래 `broker`·`sys`로 옮겼다(`settings.env_path`·`load`). 맨 위에 적은 `broker_env_file`·`sys_env_file`은 읽지 않는다.
+  코드 안의 필드 이름(`Settings.broker_env_file`·`sys_env_file`)은 그대로다. `env_files`가 절이 아니면 종료 코드 1. 테스트 14개 OK, pyflakes 출력 없음, 실제 프로세스로 시작 로그 확인.
+- 미완료 항목: `../.key_env`와 `.db_env` 파일은 만들지 않았다(비밀값 파일이라 사용자가 만든다). 지금은 둘 다 없어 "파일이 없다"로 뜬다.
+- 알려진 위험: `../.env`는 MyGateway 등 다른 프로젝트가 읽으므로 이름을 바꾸지 말고 복사해야 한다.
+
+## 2026-12-18 데이터베이스 설정 파일을 증권사 키 파일과 나누기(`develop`)
+
+- 완료 범위: 비밀값을 파일 두 개로 나누고 `settings.toml`에 각각의 위치를 적는다.
+  증권사 키 파일은 전과 같이 `env_file`(기본 `../.env`), 데이터베이스 설정 파일은 `db_env_file`(기본 프로젝트 폴더의 `.env`)이다.
+  데이터베이스 설정 파일의 키는 `DB_HOST`·`DB_PORT`·`DB_USER`·`DB_PASSWORD`·`DB_NAME`이다(MyOrganizer 와 같은 이름).
+- 없앤 것: 같은 날 먼저 만든 `settings.toml`의 `[database]` 절(커밋하지 않은 채 이 방식으로 바꿨다). 이제 그 절은 읽지 않는다.
+- 변경 파일: `settings.toml`(`db_env_file` 줄), `.env.example`(새로 만듦: 데이터베이스 설정 파일 견본), `src/mydaytrader/settings.py`(`Settings`·`env_path`·`load`·`database`),
+  `src/mydaytrader/consumer.py`(`main`: 시작 로그), `tests/test_settings.py`, `docs/features.md`(4.1절), `README.md`, `PROJECT-RULES.md`, `NOTE.md`, 이 문서.
+- 실행 흐름: `main` → `settings.load(--settings 파일)` → 두 경로를 `env_path`로 구해 각각 읽음 → `Settings(env_file, env, db_env_file, database)`.
+  데이터베이스 값은 `db_env_file`과 환경변수에서만 읽는다(증권사 키 파일의 `DB_` 값은 읽지 않는다). `DB_` 값이 하나도 없으면 `database`는 `None`.
+  시작 로그: `증권사 키 파일 …`, `데이터베이스 사용자@호스트:포트/이름, 설정 파일 …`.
+- 검증 결과: 테스트 14개 OK(데이터베이스: 파일 없음, 증권사 키 파일의 `DB_` 값을 읽지 않음, 기본 포트 3306, `repr`에 비밀번호 없음, 위치 바꾸기, 잘못된 포트 3가지), pyflakes 출력 없음.
+  실제 프로세스로 확인: 기본 설정 → `데이터베이스 설정 없음, 설정 파일 .env (파일이 없다)`, 값을 채운 파일 → `me@db.test:3306/trade`(로그 파일에 비밀번호 없음), `DB_PORT=abc` → "시작하지 못했다".
+- 미완료 항목: 프로젝트 폴더의 `.env`를 만들지 않았다(사용자가 `.env.example`을 복사해 채운다). 데이터베이스에 접속하는 코드와 드라이버 의존성이 없다.
+- 알려진 위험: 지금 `../.env`에 있는 `DB_` 값은 더 이상 읽히지 않는다. 프로젝트 폴더의 `.env`로 옮겨야 한다.
+  `DB_HOST` 등이 비어 있어도 뜬다. 접속 코드를 붙일 때 빈 값을 검사해야 한다.
+
+## 2026-12-18 설정 파일로 .env 위치 지정(`develop`)
+
+- 완료 범위: 증권사 키를 담은 `.env` 파일의 위치를 설정 파일 `settings.toml`의 `env_file`로 지정할 수 있다. 기본 위치는 `../.env`(프로젝트 폴더의 한 단계 위)다.
+  MyGateway 의 `settings.py`에서 `.env`를 찾고 읽는 부분만 옮겼다(같은 `env_file` 이름, 같은 기본값).
+- 변경 파일: `settings.toml`(새로 만듦), `src/mydaytrader/settings.py`(새로 만듦: `read_env`, `load_env`), `src/mydaytrader/consumer.py`(`main`: `--settings` 옵션, 시작 로그),
+  `tests/test_settings.py`(새로 만듦), `docs/features.md`(4.1절), `README.md`, `PROJECT-RULES.md`, `NOTE.md`, 이 문서.
+- 실행 흐름: `main`이 `settings.load_env(--settings 파일)`을 불러 `.env` 경로와 키(파일 값 + 환경변수, 환경변수가 이긴다)를 받고, 시작할 때 `.env 위치 …`를 로그에 한 줄 남긴다.
+  상대 경로는 `settings.toml`이 있는 폴더 기준이다. `settings.toml`이나 `.env`가 없어도 뜬다. `env_file`이 문자열이 아니거나 TOML 문법이 틀리면 종료 코드 1.
+- 검증 결과: 테스트 13개 OK(새 2개: 기본 위치·상대 경로·절대 경로, `.env` 없음·잘못된 `env_file`), pyflakes 출력 없음.
+  임시 ipc 폴더로 실제 프로세스를 띄워 확인: 기본 `settings.toml` → `.env 위치 ../.env`, 없는 설정 파일 → 기본 위치와 `(파일이 없다)`, `env_file = 3` → "시작하지 못했다".
+- 미완료 항목: 읽은 키를 쓰는 코드가 없다(증권사 연동을 붙일 때 `main`의 `env`를 넘긴다). 대시보드 설정 화면에서 고치는 기능은 만들지 않았다.
+- 알려진 위험: `.env`가 없어도 조용히 뜬다(로그의 `(파일이 없다)`로만 안다). 키가 필요한 기능을 붙일 때 빠진 키를 검사해야 한다.
+
 ## 2026-12-17 MyDashboard → MyOrganizer 이름 정리(`develop`)
 
 - 완료 범위: 프로젝트 전체에서 대시보드 프로그램의 이름 `MyDashboard2`·`MyDashboard`를 `MyOrganizer`로 바꿨다. 동작은 소켓 주소만 달라졌다.

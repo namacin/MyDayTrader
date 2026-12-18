@@ -5,7 +5,7 @@ MyDayTrader 프로젝트에만 해당하는 기준이다. 범용 기준인 `CLAU
 ## 1. 저장소 구성
 
 - 원격 저장소는 `origin`(`git@github.com:namacin/MyDayTrader.git`)이다.
-- `.venv/`, `.env`, `graphify-out/`, `runtime/`(로그 파일)는 로컬 생성물이므로 Git에 포함하지 않는다(`.gitignore`).
+- `.venv/`, `.env`·`.key_env`·`.sys_env`(비밀값), `graphify-out/`, `runtime/`(로그 파일)는 로컬 생성물이므로 Git에 포함하지 않는다(`.gitignore`).
 - `../MyBrokers` 폴더가 옆에 있어야 `uv sync`가 된다(editable 의존성).
 
 ## 2. 함께 갱신할 프로젝트 문서
@@ -19,7 +19,7 @@ MyDayTrader 프로젝트에만 해당하는 기준이다. 범용 기준인 `CLAU
 
 | 작업 주제 | 브랜치 |
 | --- | --- |
-| 코드를 만들고 고치고 지우는 작업(`src/`, `tests/`, `dashboard.toml`, `pyproject.toml`·`uv.lock`) | `develop` |
+| 코드를 만들고 고치고 지우는 작업(`src/`, `tests/`, `dashboard.toml`, `settings.toml`, `.sys_env.example`, `pyproject.toml`·`uv.lock`) | `develop` |
 | 단순한 문서 작업(코드 변경이 없는 문서 수정) | `main`(직접 작업) |
 | 프로젝트 운영(규칙 문서, 브랜치·커밋 절차, Git 설정) | `main`(직접 작업) |
 
@@ -33,7 +33,8 @@ MyDayTrader/
 ├─ src/mydaytrader/   실제 패키지 코드(__init__.py의 main이 실행 진입점)
 ├─ tests/             unittest. 실서버 없이 돈다
 ├─ docs/              기능 목록, 규격 안내서, 작업 상태 기록
-└─ dashboard.toml     대시보드 등록 파일
+├─ dashboard.toml     대시보드 등록 파일
+└─ settings.toml      설정 파일(증권사 키 파일·데이터베이스 설정 파일의 위치)
 ```
 
 - `src/` 밖에 실행 코드를 두지 않는다.
