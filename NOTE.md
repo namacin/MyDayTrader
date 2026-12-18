@@ -1,5 +1,5 @@
 # 작업 노트
-마지막 업데이트: 2026-12-17 / 작업한 컴퓨터: lifeiseggs
+마지막 업데이트: 2026-12-18 / 작업한 컴퓨터: lifeiseggs
 
 ## 현재 목표
 - 게이트웨이에서 시세를 받는 소비자(C) 위에 데이트레이딩 로직을 올린다.
@@ -15,14 +15,18 @@
   전의 "topic 을 1초마다 요청" 동작과 `--topic`은 없앴다(게이트웨이에 그 topic 이 없다).
 - 대시보드 소켓 주소를 `myorganizer-mydaytrader-*.sock`으로 바꾸고(처음에는 `mydashboard2-`, 그다음 `mydashboard-`였다), 실행할 때마다 소켓 파일을 지우고 새로 만들게 함(`dashlink.serve`).
 - 이름 정리: 코드 주석·문서·소켓 주소의 MyDashboard(2) 를 MyOrganizer 로 바꿈.
+- 설정 파일 `settings.toml`의 `[env_files]`의 `broker`로 증권사 키 파일 위치 지정(기본 `../.key_env`): `src/mydaytrader/settings.py`의 `load`, `--settings` 옵션.
+- 데이터베이스 접속 정보를 증권사 키와 다른 파일에서 읽음: `settings.toml`의 `[env_files]`의 `sys`(기본 이 폴더의 `.sys_env`, 키는 `DB_HOST` 등, 견본 `.sys_env.example`). 테스트 14개 OK.
 
 ## 진행 중 (중간에 멈춘 곳)
-- 없음. MyOrganizer 이름 정리(`develop`)까지 `main`에 머지하고 `develop`·`main`을 GitHub(`origin`)로 push 했다.
+- 없음. 설정 파일(`settings.toml`의 `[env_files]`) 작업(`develop`)까지 `main`에 머지하고 `develop`·`main`을 GitHub(`origin`)로 push 했다.
 
 ## 다음에 할 일 (우선순위 순)
 1. 장중에 실제 게이트웨이(토스)에 붙여 시세 표의 칸과 `잘못 온 시세 0`을 확인.
 2. 대시보드(8810) 설정 화면의 "설정 다시 읽기"를 누르고(소켓 주소가 바뀌었다. 떠 있는 `mydaytrader`도 껐다 켠다) "데이트레이딩" 모듈과 서브메뉴 "시세"가 나오는지, 시작·정지가 듣는지 확인.
-3. 받은 시세로 무엇을 할지(매매 로직) 정하기. 시세가 들어오는 곳은 `Consumer._receive()`다.
+3. 비밀값 파일 두 개 만들기(사용자가 한다): 프로젝트 폴더에 `.sys_env`(`.sys_env.example` 복사), 한 단계 위에 `.key_env`(증권사 키).
+   지금 있는 `../.env`는 이 프로그램이 읽지 않는다(MyGateway 등은 계속 `../.env`를 읽는다).
+4. 받은 시세로 무엇을 할지(매매 로직) 정하기. 시세가 들어오는 곳은 `Consumer._receive()`다.
 
 ## 결정한 것 (왜 그렇게 했는지)
 - MyZeroMQ 패키지를 의존성으로 걸지 않고 C에 필요한 부분만 `consumer.py` 한 파일에 적었다 → 안내서(`docs/guide-c.md`)가 문서 하나만 들고 가서 만들라고 한다.
@@ -46,5 +50,7 @@
 - 손으로 `uv run mydaytrader --dashboard dashboard.toml`을 띄운 채 대시보드에서 또 실행하면 같은 소켓 주소·노드 id 로 둘이 뜬다. 하나만 띄운다.
 - 기능을 추가·수정·삭제하면 `docs/features.md`를 같은 작업에서 고친다(사용자 지시, `CLAUDE.md` 4절에 적어 둠).
 - `docs/guide-c.md`는 복사본이다. 원본(MyZeroMQ 의 `docs/protocol.md`)이 바뀌면 다시 가져온다.
+- 설정에서 읽은 값(`consumer.py` `main`의 `conf.env`·`conf.database`)은 아직 쓰는 곳이 없다. 데이터베이스에 접속하는 코드도 없다. 두 파일이 없어도 뜬다(로그에 `(파일이 없다)`).
+  `settings.py`의 `read_env`는 MyGateway 것과 같은 코드다. `.env` 읽는 규칙을 고치면 그쪽도 맞춘다.
 - `mybrokers`는 `../MyBrokers` 경로를 editable 로 가리킨다(`pyproject.toml`의 `[tool.uv.sources]`). 다른 PC에서도 MyBrokers 가 이 프로젝트 옆 폴더에 있어야 `uv sync`가 된다.
 - `PYTHON-RULES.md`의 도구 표(MariaDB·httpx·polars)와 PowerShell 명령은 참고 프로젝트 것 그대로다.

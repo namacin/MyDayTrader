@@ -23,7 +23,7 @@ from pathlib import Path
 import zmq
 import zmq.asyncio
 
-from mydaytrader import dashlink
+from mydaytrader import dashlink, settings
 
 log = logging.getLogger(__name__)
 
@@ -332,6 +332,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ipc-dir", help="ipc 소켓 폴더(기본: $MYZEROMQ_IPC_DIR 또는 /tmp/myzeromq-<uid>). 게이트웨이와 같아야 한다")
     parser.add_argument("--log-dir", type=Path, default=Path("runtime"), help="로그 폴더(기본: runtime). 파일 이름은 mydaytrader-<id>.log")
     parser.add_argument("--dashboard", metavar="FILE", help="MyOrganizer 등록 파일(dashboard.toml). 주면 그 [link] 주소로 상태·명령 소켓을 연다")
+    parser.add_argument("--settings", metavar="FILE", type=Path, default=Path("settings.toml"), help="설정 파일(기본: settings.toml). [env_files] 절에 증권사 키 파일(broker, 없으면 ../.key_env)과 데이터베이스 설정 파일(sys, 없으면 .sys_env)의 위치를 적는다")
     opt = parser.parse_args(argv)
 
     opt.log_dir.mkdir(parents=True, exist_ok=True)
@@ -339,6 +340,12 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s",
                         handlers=[logging.StreamHandler(), logging.FileHandler(log_file, encoding="utf-8")])
     codes = random.sample(opt.codes, len(opt.codes))  # 프로그램마다 다른 종목부터 구독하게 섞는다
+
+    try:
+        conf = settings.load(opt.settings)  # 증권사 키(conf.env)와 데이터베이스 접속 정보(conf.database). 아직 쓰는 곳이 없다. 비밀값은 로그에 찍지 않는다
+    except ValueError as error:
+        print(f"시작하지 못했다: {error}")
+        return 1
 
     link = None
     if opt.dashboard:
@@ -353,6 +360,10 @@ def main(argv: list[str] | None = None) -> int:
         for sig in (signal.SIGINT, signal.SIGTERM):
             asyncio.get_running_loop().add_signal_handler(sig, node.stop)
         log.info("시작 %s: 종목 묶음 %s, 동시 %s개, %s초마다 교체, 로그 %s", opt.id, codes, opt.count, opt.interval, log_file)
+        log.info("증권사 키 파일 %s%s", conf.broker_env_file, "" if conf.broker_env_file.exists() else " (파일이 없다)")
+        db = conf.database
+        log.info("데이터베이스 %s, 설정 파일 %s%s", "{user}@{host}:{port}/{name}".format(**db) if db else "설정 없음",
+                 conf.sys_env_file, "" if conf.sys_env_file.exists() else " (파일이 없다)")
         await node.run()
 
     try:
