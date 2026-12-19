@@ -12,6 +12,7 @@ MyDayTrader 프로젝트에만 해당하는 기준이다. 범용 기준인 `CLAU
 
 - 기능을 추가·수정·삭제하면 `docs/features.md`, `README.md`, `docs/current-work-status.md`를 같은 작업에서 갱신한다(`CLAUDE.md` 4절).
 - `dashboard.toml`의 부품 `topic`과 `src/mydaytrader/dashlink.py`의 `data()` 키는 함께 고친다.
+- 커밋하기 전에 `docs/glossary.md`(용어 정리)를 확인한다. 새로 생긴 낱말(화면 문구, 설정 이름, 규격의 용어)을 더하고, 뜻이 바뀐 낱말을 고치고, 없어진 낱말은 지운다. 바뀐 낱말이 없으면 그대로 둔다.
 
 ## 3. 브랜치 표
 
