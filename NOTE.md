@@ -22,6 +22,7 @@
 
 - MyTrader 의 `mytrader`를 옮김(`develop`, 2026-12-19): 2~6단계 명령(`stages.py`)·`strategy/`·`trading/`(하루 자동매매)·`backtest_cli.py`. `collect`·`realtime`·`dashboard`·`rebuild-adjustments`는 뺐다(사용자 지시).
   DB 는 MyDB(`db.py`), 키움은 MyBrokers(`broker.py`). 테스트 183개 OK. 2~5단계는 실제 DB 로 확인(후보 37종목), 키움에 붙는 6단계와 `mytrader`는 돌려 보지 않았다.
+- 용어 정리 문서 `docs/glossary.md`(`develop`, 2026-12-19): 헷갈리기 쉬운 짝 표와 묶음 9개. `README.md` 문서 목록에 한 줄. 코드 변경 없음.
 
 ## 진행 중 (중간에 멈춘 곳)
 - 하다 만 코드는 없다. MyTrader 를 옮긴 작업은 `main`에 머지하고 push 했다(2026-12-19).
@@ -47,6 +48,7 @@
 - 코드 작업은 `develop`, 단순한 문서 작업과 규칙 문서는 `main`에서 한다(사용자 지시, `PROJECT-RULES.md` 3절).
 
 ## 주의할 점 / 알려진 문제
+- 커밋하기 전에 `docs/glossary.md`(용어 정리)를 확인한다. 새 낱말을 더하고, 뜻이 바뀐 낱말을 고치고, 없어진 낱말은 지운다.
 - `strategy/`·`trading/`·`stages.py`·`backtest_cli.py`·`time_utils.py`와 `tests/`의 7개 파일은 MyTrader(`../MyTrader_devel`)에서 옮긴 것이다. 로직 설명은 그쪽 `docs/`에 있다. 그쪽에서 로직을 고치면 여기도 맞춘다.
   환경 이름은 `real`이다(MyTrader 는 `production`). TR 은 `rest.run(TR(), 한글이름=값)`으로 부른다. KT00009 의 거래소 인자는 `거래소`다.
 - 계좌 잠금 이름(`mytrader-<계좌>`)과 주문 장부 테이블이 MyTrader 와 같다. 같은 계좌로 두 프로그램을 함께 돌릴 수 없다.
