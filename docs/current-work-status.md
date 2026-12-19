@@ -1,5 +1,41 @@
 # 작업 상태
 
+## 2026-12-19 MyTrader 의 mytrader(2~6단계 + 하루 자동매매)를 옮김(`develop`)
+
+- 기준일: 2026-12-19(토, 휴장일). 직전 거래일 2026-12-18, DB 일봉은 2026-12-17까지 저장돼 있었다.
+- 완료 범위: `../MyTrader_devel`의 `mytrader`에서 `collect`·`realtime`·`dashboard`·`rebuild-adjustments`를 뺀 나머지를 이 프로젝트에 맞게 옮겼다.
+  - 그대로 복사: `strategy/` 6개 파일, `trading/`의 `budget`·`intraday`·`stock_management`, `time_utils.py`, `strategy.toml`.
+  - 복사한 뒤 고침: `stages.py`(1단계 삭제, 2~6단계), `backtest_cli.py`, `trading/`의 `app`(웹 대시보드 삭제)·`day`·`account`·`order_management`·`order_store`·`preparation`·`schedule`.
+  - 새로 씀: `db.py`(MyDB 로 접속, 마지막 저장일 조회, mytrader 실행 중 확인), `broker.py`(MyBrokers 키움 접속, 주문 시간 검사 `TradingRest`), `settings.py`의 `SETTINGS`·`flat`·`load_dotenv`.
+  - DB: `asyncmy`를 직접 쓰던 곳(주문 장부, 계좌 잠금, 저장일 조회)을 MyDB 의 `Database`·전용 연결 `Connection`으로 바꿨다. 일봉 읽기(polars + ConnectorX)는 `Database.uri()`를 쓴다.
+  - 키움: MyTrader 의 `kiwoom/` 대신 `mybrokers.brokers.kiwoom`의 OAuth·REST·TR·실시간 세션을 쓴다. 두 쪽의 TR 응답 모델과 실시간 이벤트의 칸 이름·별칭이 같은 것을 스크립트로 비교해 확인했다.
+    바뀐 것은 호출 이름(`trs.request` → `rest.run`), 계좌번호 응답 칸(`acctNo` → `계좌번호`), KT00009 의 거래소 인자 이름(`국내거래소구분` → `거래소`), 환경 이름(`production` → `real`)이다.
+  - 명령 등록(`pyproject.toml`): `calc-indicator`·`market-trend`·`select`·`stock`·`account`·`stages`·`mytrader`·`backtest`.
+  - 의존성: `mydb[mariadb]`(`../MyDB`, editable), `polars`, `connectorx`, `pyarrow`, `exchange-calendars`. `settings.toml`에 `[market]`·`[trading]` 절 추가.
+- 변경 파일: `pyproject.toml`·`uv.lock`, `settings.toml`, `strategy.toml`(새 파일), `src/mydaytrader/`의 `settings.py`·`db.py`·`broker.py`·`time_utils.py`·`stages.py`·`backtest_cli.py`·`strategy/`·`trading/`,
+  `tests/`의 `test_trade_glue.py`(새로 씀)와 MyTrader 에서 옮긴 7개(`test_critical_fixes`·`test_order_management`·`test_day`·`test_exit_signals`·`test_market_trend`·`test_schedule`·`test_backtest`),
+  `README.md`, `docs/features.md`, `NOTE.md`, 이 문서.
+- 프로그램 구조 또는 실행 흐름: 기존 소비자(C, `uv run mydaytrader`)는 그대로다. 매매 쪽은 따로 도는 명령이다.
+  `mytrader`: 08:01 접속(DB·키움) → 계좌 잠금·주문 장부 열기 → 장전 준비(2~6단계) → 09:00 키움 실시간 구독 → 분봉 신호로 매수·청산 주문 → 15:00 전량 청산 → 15:30 계좌·장부 대조 후 종료.
+  시세와 주문 통보는 게이트웨이가 아니라 MyBrokers 의 키움 실시간 세션에서 직접 받는다(게이트웨이는 주문 통보를 주지 않는다).
+- 검증 결과:
+  - `uv run python -X utf8 -m unittest discover -s tests -q` 183개 OK(기존 14 + 새 11 + 옮긴 158), `uvx pyflakes src tests` 출력 없음.
+  - 실제 DB(읽기만, 접속 값은 `../MyTrader_devel/.sys_env`를 환경변수로 넘김): `uv run stock`이 `일별주가정보가 2026-12-17까지만 저장돼 있습니다`로 멈추는 것을 확인(1단계가 없을 때의 정상 동작).
+    매매일을 2026-12-18로 주고 2~5단계를 돌려(`run_until("stock", date(2026,12,18))`) 28초에 후보 37종목과 `stocks.json`이 나오는 것, `--result` 표가 나오는 것을 확인했다.
+  - `uv run stages` 출력 확인.
+- 미완료 항목(직접 확인하지 못한 것):
+  - 키움 서버에 붙는 것은 하나도 돌려 보지 않았다: 6단계 `uv run account`, `uv run mytrader`(토큰 발급, TR, 실시간 접속, 주문). 토큰을 새로 받으면 같은 앱키를 쓰는 다른 프로그램의 토큰이 끊길 수 있어 묻지 않고 실행하지 않았다.
+  - MariaDB 에서 주문 장부 저장·계좌 잠금은 돌려 보지 않았다(테스트는 SQLite 대역). `backtest`는 테스트만 통과했다.
+  - MyTrader 테스트 가운데 옮기지 않은 것: `test_stages`·`test_app`·`test_high_fixes`·`test_medium_fixes`·`test_low_fixes`·`test_review_low`·`test_return_code`·`test_main_errors`·`test_config_*`·`test_telegram_send`·`test_trade_log`·`test_day_logs`
+    (없앤 모듈(`kiwoom/`·`collector/`·대시보드)의 내부를 직접 만지는 테스트라 그대로는 돌지 않는다).
+  - 이 프로젝트 폴더에 `.sys_env`가 없다(사용자가 만든다). 없으면 단계 명령이 `데이터베이스 접속 정보가 없습니다`로 멈춘다.
+  - `PROJECT-RULES.md`(저장소 구성·코드 구조 그림)는 규칙 문서라 `develop`에서 고치지 않았다. `../MyDB`가 옆에 있어야 한다는 것과 새 폴더를 `main`에서 적어야 한다.
+- 알려진 위험:
+  - MyBrokers 는 README 에 "실서버 확인은 아직 하지 않았다"고 적혀 있다. 키움 실시간 주소의 경로가 MyTrader(`/api/websocket`, 2026-12-09까지 모의투자에서 동작)와 다르다(`/api/dostk/websocket`). 접속이 안 되면 `trading/day.py`의 `start_session`에서 `RealtimeSession(url=...)`을 준다.
+  - `mytrader`는 실제 주문을 낸다. 첫 실행은 모의투자로 하고 `runtime/mytrader/<날짜>-mock.log`를 확인한다.
+  - 계좌 잠금 이름과 주문 장부 테이블이 MyTrader 와 같다. 같은 계좌로 두 프로그램을 번갈아 돌리면 같은 장부(`주문계좌상태`)를 이어 쓴다.
+  - `trading/app.py`의 텔레그램 전송이 `httpx`를 직접 import 한다. `httpx`는 MyBrokers 를 따라 설치될 뿐 이 프로젝트의 의존성 목록에는 없다.
+
 ## 2026-12-18 ZeroMQ 도우미 코드를 MyZeroMQ 라이브러리로 교체(`develop`)
 
 - 완료 범위: 따로 적어 둔 도우미 코드를 MyZeroMQ 라이브러리(GitHub 태그 `v0.2.0`) 것으로 바꿨다. 동작과 통신 규격은 그대로다.

@@ -1,6 +1,6 @@
 # 기능 목록
 
-기준일: 2026-12-17. 지금 구현되어 있는 기능을 적는다. 기능을 추가·수정·삭제하면 같은 작업에서 이 문서를 고친다.
+기준일: 2026-12-19. 지금 구현되어 있는 기능을 적는다. 기능을 추가·수정·삭제하면 같은 작업에서 이 문서를 고친다.
 바뀐 이력과 검증 결과는 `docs/current-work-status.md`, 실행 방법은 `README.md`에 있다.
 
 ## 1. 한눈에 보기
@@ -11,8 +11,9 @@
 | 3 | MyOrganizer 모듈 연결, 페이지와 부품 | 구현됨(대시보드 화면으로는 미확인) | `src/mydaytrader/dashlink.py`, `dashboard.toml` |
 | 4 | 명령줄 실행, 로그 파일 | 구현됨 | `src/mydaytrader/consumer.py`의 `main` |
 | 4.1 | 설정 파일(`settings.toml`): 증권사 키 파일과 데이터베이스 설정 파일의 위치 | 구현됨(읽은 값을 쓰는 곳은 아직 없음) | `src/mydaytrader/settings.py`, `settings.toml`, `.sys_env.example` |
-| 5 | 증권사 연동(`mybrokers`) | 의존성만 추가, 코드에서 쓰지 않음 | `pyproject.toml` |
-| - | 매매 로직 | 없음 | - |
+| 5 | 증권사 연동(`mybrokers`): 키움 TR·실시간 | 구현됨(실서버로는 미확인) | `src/mydaytrader/broker.py` |
+| 5.1 | 장전 단계 명령(2~6단계)과 백테스트 | 2~5단계는 실제 DB 로 확인, 6단계(계좌)는 실서버 미확인 | `src/mydaytrader/stages.py`, `strategy/`, `backtest_cli.py` |
+| 5.2 | 하루 자동매매 `mytrader` | 구현됨(테스트만 통과, 실서버·장중 미확인) | `src/mydaytrader/trading/` |
 
 ## 2. 소비자(C)
 
@@ -177,7 +178,44 @@ P가 밀어 주는 시세는 `re`가 없는 `data`다. `body.topic`은 `trade`(�
 | --- | --- |
 | `pyzmq` | 2절, 3절의 소켓 |
 | `myzeromq`(MyZeroMQ 라이브러리, GitHub 태그 `v0.2.0`) | 2절의 규약 도우미(`make`·`decode`·`send`·`dealer`), 3절의 PUB·REP 소켓 다루기(`pubrep.serve`) |
-| `mybrokers`(`../MyBrokers`, editable) | 아직 쓰지 않는다 |
+| `mybrokers`(`../MyBrokers`, editable) | 키움 OAuth·REST(TR)·실시간 세션(`broker.py`, `trading/`) |
+| `mydb[mariadb]`(`../MyDB`, editable) | DB 접속·주문 장부(`db.py`, `trading/order_store.py`) |
+| `polars`·`connectorx`·`pyarrow`·`exchange-calendars` | 일봉 읽기·지표 계산, 거래일 달력 |
+
+## 5.1 장전 단계 명령과 백테스트
+
+MyTrader 의 `stages.py`·`strategy/`·`backtest_cli.py`를 옮겼다. 계산 로직은 그대로이고 DB 읽기는 MyDB 의 접속 정보(`db.database().uri()`)를 쓴다.
+
+| 명령 | 단계 | 읽는 것 | 저장하는 파일(`.trading-state/select/<매매일>/`) |
+| --- | --- | --- | --- |
+| `calc-indicator` | 2 | DB 일봉·지수·종목마스터 | `indicators.json` |
+| `market-trend` | 3 | 2단계 결과 | `market-trend.json` |
+| `select` | 4 | 3단계 결과, DB 일봉 | `candidates.json` |
+| `stock` | 5 | 4단계 결과, DB 종목마스터 | `stocks.json` |
+| `account` | 6 | 5단계 결과, 키움 계좌(kt00001·kt00018·ka10075) | `account.json` |
+| `stages` | - | 없음 | 없음(명령 목록 출력) |
+| `backtest` | - | DB 일봉 | `runtime/backtest.csv` |
+
+- 옵션 `--only`·`--result`·`--start`·`--end`·`--df`는 MyTrader 와 같다.
+- 1단계(수집)가 없다. DB 일봉을 읽는 2·4단계는 항상 일별주가정보·일별지수정보가 기준일(직전 거래일)까지 저장돼 있는지 확인하고, 모자라면 `앞 단계 자료 준비 안 됨`으로 멈춘다.
+- 6단계는 키움 토큰을 받기 전에 `mytrader`가 실행 중인지(DB 의 계좌 잠금) 확인한다. 실행 중이면 시작하지 않는다.
+
+## 5.2 하루 자동매매 `mytrader`
+
+MyTrader 의 `trading/`(웹 대시보드 3개 파일 제외)을 옮겼다. 일정·신호·주문·대조 로직은 그대로다.
+
+| 항목 | 동작 |
+| --- | --- |
+| 일정 | 08:01 장전 준비(2~6단계) → 09:00 실시간 구독 → 09:05 신규 매수 → 15:00 매수 마감·보유 전량 청산 → 15:30 계좌·장부 대조 후 종료 |
+| 시세·주문 통보 | MyBrokers 의 키움 실시간 세션(`RealtimeSession`)으로 직접 받는다. 게이트웨이(소비자 C)의 시세는 쓰지 않는다 |
+| 주문 | MyBrokers 의 키움 TR(kt10000 매수·kt10001 매도·kt10003 취소, 시장가). 보내기 직전에 주문 가능 시간을 다시 본다(`broker.TradingRest`) |
+| 주문 장부 | DB 의 `주문계좌상태`·`주문일지`·`주문체결`에 저장(MyDB 전용 연결). 실행 내내 계좌 잠금 `mytrader-<계좌>`를 쥔다(MyTrader 와 같은 이름이라 둘을 같은 계좌로 함께 못 돌린다) |
+| 환경 | 기본 모의투자. 실전은 키 파일의 `KIWOOM_ENVIRONMENT=real`과 `--confirm-real`이 둘 다 필요하다 |
+| 휴장일 | 시작하지 않고 끝난다 |
+| 알림 | 키 파일에 `TELEGRAM_BOT_TOKEN`·`TELEGRAM_CHAT_ID`가 있으면 주문·체결을 텔레그램으로 보낸다 |
+| 로그 | `runtime/mytrader/<날짜>-<환경>.log` |
+
+MyTrader 와 다른 점: 환경 이름이 `production` 대신 `real`이다(상태 폴더 `.trading-state/real/...`). 웹 대시보드가 없다. 장전 준비에서 수집하지 않는다.
 
 ## 6. 테스트
 
@@ -185,6 +223,8 @@ P가 밀어 주는 시세는 `re`가 없는 `data`다. `body.topic`은 `trade`(�
 | --- | --- | --- |
 | `tests/test_consumer.py` | 2절: 메시지·인자 검사, 구독과 시세 표, 잘못 온 시세, 교체 뒤 게이트웨이 구독표와 일치, 구독 실패, 상태·제어, P·D 없이 살아 있기 | 7 |
 | `tests/test_dashlink.py` | 3절: 상태 발행, 페이지 데이터(`summary`·`quotes`), `start`·`stop`, 잘못된 명령에도 답하기, 끝나는 노드를 살리지 않기 | 4 |
+| `tests/test_trade_glue.py` | 5절: 설정 절 읽기, 마지막 저장일, 단계 목록, 환경 이름, 주문 시간 검사, 계좌 잠금 연결 | 11 |
+| `tests/test_critical_fixes.py`·`test_order_management.py`·`test_day.py`·`test_exit_signals.py`·`test_market_trend.py`·`test_schedule.py`·`test_backtest.py` | 5.1·5.2절: MyTrader 에서 옮긴 테스트(계좌 대조, 주문 장부, 하루 매매, 청산 신호, 시장 동향, 일정, 백테스트) | 158 |
 | `tests/test_settings.py` | 4.1절: 기본 위치(`../.key_env`), 상대·절대 경로, 파일이 없을 때, 잘못된 경로, 데이터베이스 설정 파일 읽기·기본 포트·위치 바꾸기·잘못된 포트 | 3 |
 
 ## 7. 없앤 기능

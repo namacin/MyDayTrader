@@ -87,3 +87,39 @@ def database(file: Path, env: dict[str, str]) -> dict | None:
     if not 1 <= values["port"] <= 65535:
         raise ValueError(f"{file} 의 DB_PORT 는 1~65535 정수여야 한다")
     return values
+
+
+# --- 매매 코드(MyTrader 에서 옮긴 stages·strategy·trading)가 쓰는 값 ---
+# 그 코드는 실행한 폴더와 상관없이 저장소 루트의 settings.toml 을 읽는다(strategy.toml 과 같은 위치).
+SETTINGS_PATH = Path(__file__).resolve().parents[2] / "settings.toml"
+
+
+def flat(file: Path = SETTINGS_PATH) -> dict[str, str]:
+    """settings.toml 의 [market]·[trading] 같은 절을 {"절.항목": 문자열 값}으로 편다. [env_files]는 뺀다(load 가 읽는다).
+
+    예: `[market]` 아래 `open = "09:00"` → {"market.open": "09:00"}. 파일이 없으면 빈 dict(값을 쓰는 함수의 기본값이 적용된다).
+    값의 형식·범위는 값을 쓰는 함수가 검사한다(time_utils.market_times, trading.app.max_trading_stocks 등).
+    """
+    try:
+        raw = tomllib.loads(file.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    return {f"{section}.{key}": str(value) for section, items in raw.items()
+            if section != "env_files" and isinstance(items, dict) for key, value in items.items()}
+
+
+# import 시점에 한 번 읽는다. 값을 바꾸면 다음 실행부터 적용된다.
+try:
+    SETTINGS = flat()
+except ValueError as _error:  # tomllib.TOMLDecodeError 도 ValueError 다
+    raise SystemExit(f"settings.toml 설정 오류: {_error}") from None
+
+
+def load_dotenv() -> None:
+    """증권사 키 파일(.key_env)의 값을 환경변수로 올린다. 이미 있는 환경변수는 덮어쓰지 않는다.
+
+    매매 코드는 키움 환경·계좌번호·텔레그램 값을 os.environ 에서 찾는다. DB_ 로 시작하는 이름은 올리지 않는다(DB 접속 정보는 db.py 가 .sys_env 에서 읽는다).
+    """
+    for name, value in read_env(load(SETTINGS_PATH).broker_env_file).items():
+        if not name.startswith("DB_"):
+            os.environ.setdefault(name, value)

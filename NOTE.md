@@ -1,5 +1,5 @@
 # 작업 노트
-마지막 업데이트: 2026-12-18 / 작업한 컴퓨터: lifeiseggs
+마지막 업데이트: 2026-12-19 / 작업한 컴퓨터: lifeiseggs
 
 ## 현재 목표
 - 게이트웨이에서 시세를 받는 소비자(C) 위에 데이트레이딩 로직을 올린다.
@@ -20,10 +20,17 @@
 - ZeroMQ 도우미를 MyZeroMQ 라이브러리로 교체(`develop`, 2026-12-18): `consumer.py`의 `ipc_dir`·`make`·`decode`·`send`·`_dealer` 삭제 → `myzeromq.protocol`,
   `dashlink.py`의 `serve()` → `myzeromq.pubrep.serve`(`handle()`은 JSON 으로 푼 값을 받는다). 테스트 14개 OK, 임시 폴더에서 샘플 D·P에 붙여 확인. 돌고 있는 프로그램은 다시 띄우지 않았다.
 
+- MyTrader 의 `mytrader`를 옮김(`develop`, 2026-12-19): 2~6단계 명령(`stages.py`)·`strategy/`·`trading/`(하루 자동매매)·`backtest_cli.py`. `collect`·`realtime`·`dashboard`·`rebuild-adjustments`는 뺐다(사용자 지시).
+  DB 는 MyDB(`db.py`), 키움은 MyBrokers(`broker.py`). 테스트 183개 OK. 2~5단계는 실제 DB 로 확인(후보 37종목), 키움에 붙는 6단계와 `mytrader`는 돌려 보지 않았다.
+
 ## 진행 중 (중간에 멈춘 곳)
-- 없음. 설정 파일(`settings.toml`의 `[env_files]`) 작업(`develop`)까지 `main`에 머지하고 `develop`·`main`을 GitHub(`origin`)로 push 했다.
+- 하다 만 코드는 없다. MyTrader 를 옮긴 작업은 `develop`에 커밋만 했고 `main` 머지·push 는 하지 않았다(사용자가 요청하면 한다).
 
 ## 다음에 할 일 (우선순위 순)
+- (매매) 이 폴더에 `.sys_env`를 만든다(`../MyTrader_devel/.sys_env`와 같은 DB 값). 그다음 `uv run account`(키움 토큰을 새로 받는다. 같은 앱키를 쓰는 프로그램이 떠 있지 않을 때)로 6단계를 확인한다.
+- (매매) 거래일 아침에 모의투자로 `uv run mytrader`를 돌려 `runtime/mytrader/<날짜>-mock.log`를 본다. 실시간 접속이 안 되면 `trading/day.py` `start_session`의 `RealtimeSession`에 `url="wss://mockapi.kiwoom.com:10000/api/websocket"`을 준다.
+- (매매) `main`에서 `PROJECT-RULES.md`의 저장소 구성(`../MyDB`)·코드 구조 그림·브랜치 표(`strategy.toml`)를 고친다.
+- (매매) 소비자(C)가 받는 게이트웨이 시세와 `mytrader`를 이을지 정한다. 지금 `mytrader`는 키움 실시간을 직접 받는다(게이트웨이는 주문 통보를 주지 않는다).
 0. 대시보드 설정 화면의 사용 스위치로 이 프로그램을 껐다 켜서 새 코드(라이브러리 사용)로 띄우고, 게이트웨이에서 시세를 받는지·현황과 모듈 화면이 전과 같은지 본다.
 1. 장중에 실제 게이트웨이(토스)에 붙여 시세 표의 칸과 `잘못 온 시세 0`을 확인.
 2. 대시보드(8810) 설정 화면의 "설정 다시 읽기"를 누르고(소켓 주소가 바뀌었다. 떠 있는 `mydaytrader`도 껐다 켠다) "데이트레이딩" 모듈과 서브메뉴 "시세"가 나오는지, 시작·정지가 듣는지 확인.
@@ -40,6 +47,10 @@
 - 코드 작업은 `develop`, 단순한 문서 작업과 규칙 문서는 `main`에서 한다(사용자 지시, `PROJECT-RULES.md` 3절).
 
 ## 주의할 점 / 알려진 문제
+- `strategy/`·`trading/`·`stages.py`·`backtest_cli.py`·`time_utils.py`와 `tests/`의 7개 파일은 MyTrader(`../MyTrader_devel`)에서 옮긴 것이다. 로직 설명은 그쪽 `docs/`에 있다. 그쪽에서 로직을 고치면 여기도 맞춘다.
+  환경 이름은 `real`이다(MyTrader 는 `production`). TR 은 `rest.run(TR(), 한글이름=값)`으로 부른다. KT00009 의 거래소 인자는 `거래소`다.
+- 계좌 잠금 이름(`mytrader-<계좌>`)과 주문 장부 테이블이 MyTrader 와 같다. 같은 계좌로 두 프로그램을 함께 돌릴 수 없다.
+- 단계 명령·`mytrader`는 실행한 폴더가 아니라 저장소 루트의 `settings.toml`·`strategy.toml`을 읽는다. 결과 파일(`.trading-state/`)·로그(`runtime/`)는 실행한 폴더에 생긴다.
 - 규약의 도우미(`make`·`decode`·`send`·`dealer`)와 대시보드 연결의 소켓 코드는 MyZeroMQ 라이브러리(GitHub 태그 `v0.2.0`)에 있다. API 는 `/home/namacin/MyProjects/MyZeroMQ/README.md`의 "라이브러리로 쓰기".
   `make()`에 답할 요청 id 는 키워드 `re=`로 준다(넷째 자리에 그냥 주면 오류가 난다). `uv sync`에 GitHub 의 MyZeroMQ 저장소를 읽는 SSH 키가 필요하다.
   시험 실행은 임시 `dashboard.toml`로 한다: `pubrep.serve`가 bind 전에 소켓 파일을 지우므로, 진짜 `dashboard.toml`로 하나 더 띄우면 떠 있는 프로그램의 소켓 파일이 지워진다.
@@ -56,7 +67,7 @@
 - 손으로 `uv run mydaytrader --dashboard dashboard.toml`을 띄운 채 대시보드에서 또 실행하면 같은 소켓 주소·노드 id 로 둘이 뜬다. 하나만 띄운다.
 - 기능을 추가·수정·삭제하면 `docs/features.md`를 같은 작업에서 고친다(사용자 지시, `CLAUDE.md` 4절에 적어 둠).
 - `docs/guide-c.md`는 복사본이다. 원본(MyZeroMQ 의 `docs/protocol.md`)이 바뀌면 다시 가져온다.
-- 설정에서 읽은 값(`consumer.py` `main`의 `conf.env`·`conf.database`)은 아직 쓰는 곳이 없다. 데이터베이스에 접속하는 코드도 없다. 두 파일이 없어도 뜬다(로그에 `(파일이 없다)`).
+- 소비자(`consumer.py` `main`)는 설정에서 읽은 값(`conf.env`·`conf.database`)을 쓰지 않는다. 그 값은 매매 쪽(`db.py`·`broker.py`)이 쓴다. 소비자는 두 파일이 없어도 뜬다(로그에 `(파일이 없다)`).
   `settings.py`의 `read_env`는 MyGateway 것과 같은 코드다. `.env` 읽는 규칙을 고치면 그쪽도 맞춘다.
-- `mybrokers`는 `../MyBrokers` 경로를 editable 로 가리킨다(`pyproject.toml`의 `[tool.uv.sources]`). 다른 PC에서도 MyBrokers 가 이 프로젝트 옆 폴더에 있어야 `uv sync`가 된다.
+- `mybrokers`·`mydb`는 `../MyBrokers`·`../MyDB` 경로를 editable 로 가리킨다(`pyproject.toml`의 `[tool.uv.sources]`). 다른 PC에서도 두 폴더가 이 프로젝트 옆에 있어야 `uv sync`가 된다.
 - `PYTHON-RULES.md`의 도구 표(MariaDB·httpx·polars)와 PowerShell 명령은 참고 프로젝트 것 그대로다.

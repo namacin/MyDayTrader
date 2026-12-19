@@ -1,0 +1,156 @@
+# 시장동향(uv run calc-indicator·market-trend)·종목선정(uv run select, mytrader 장전 준비) 지표 기준값과
+# 장중 매수 신호·매도(손절·트레일링·익절) 기준값(uv run mytrader).
+# 값을 바꾸면 다음 실행부터 적용된다. 값은 이 파일에만 있고 코드 기본값은 없다.
+# 모든 항목이 필요하다. 항목이 빠졌거나, 없는 섹션·항목 이름이나 숫자(일부 항목은 숫자 목록)가 아닌 값은
+# 실행 시작 시 오류로 멈춘다.
+# 아래 값은 초기 실험 가설이며 수익성이 검증된 값이 아니다.
+
+[universe]
+# 계산·선정 대상에서 뺄 종목 종류. 1이면 제외, 0이면 포함(0·1만 적는다).
+# 일봉을 읽은 직후(trading/preparation.py normal_stocks) 적용되어 시장 동향 집계(2·3단계), 종목 선정(4단계), backtest가 같은 대상을 쓴다.
+# 감리구분 '정상'이 아닌 종목·투자유의종목·종목명에 '스팩'이 든 종목은 이 설정과 무관하게 항상 뺀다.
+# 우선주: 종목코드 끝자리가 0이 아니면 우선주로 본다(근사 규칙)
+exclude_preferred = 1
+# 홀딩스: 종목명에 '홀딩스'가 든 종목(지주회사). 이름이 '○○지주'·'○○' 꼴인 지주회사는 걸러지지 않는다
+exclude_holdings = 1
+
+[market_trend]
+# 시장 방향(상승/횡보/하락)과 변동성(고/저) 판정 기준값, 그 계산에 쓰는 기간·지표 파라미터.
+# strategy/market_trend.py MarketTrendConfig의 기본값이 된다. 기간은 달력일이 아니라 거래일 수다.
+# 장전 판정(uv run calc-indicator 2단계·market-trend 3단계, select, mytrader)에 쓰인다.
+# 대표지수 볼린저 밴드 폭의 bb_rank_period일 위치(0=최저, 1=최고)가 이 값 이상이면 고변동, 아니면 저변동. 0 초과 1 이하
+volatility_threshold = 0.6
+# 추세 강도: ADX(adx_period)가 이 값 이상이면 추세장(이때만 +DI/-DI 방향을 점수에 넣는다). 0 초과 100 미만, adx_range 이상
+adx_trend = 25
+# ADX가 이 값 이하면 횡보장. 대표지수 ADX가 이 값 미만이면 "추세 약함" 후보. 0 초과 100 미만
+adx_range = 20
+# 종목 집계 대상: amount_window일 평균 거래대금(원)이 이 값 이상인 종목만 시장 집계에 넣는다
+min_avg_amount = 1_000_000_000
+# 종합 점수 = 지수 점수 × 이 값 + 종목 집계 점수 × (1 - 이 값). 0 이상 1 이하
+index_weight = 0.5
+# 종합 점수(-1~+1)가 up_threshold 이상이면 상승, down_threshold 이하면 하락, 그 사이는 횡보. down < up
+up_threshold = 0.2
+down_threshold = -0.2
+# 대표지수 ADX < adx_range 이고 추세장 종목 비율도 이 값 미만이면 점수와 무관하게 횡보
+range_trend_ratio = 0.3
+
+# ── 아래는 기간·지표 파라미터. 기간은 1 이상의 정수(소수 불가)다. 늘리면 지표가 준비되는 데 필요한
+#    과거 일봉도 늘어난다(장전 준비는 필요한 만큼 더 읽고, DB에 그만큼 과거 자료가 있어야 한다).
+#    여기 기간은 시장 동향 계산에만 쓰인다. 종목 선정의 기간은 [selection] 아래쪽(ma_short 이하)에서 따로 바꾼다.
+# 1. 이동평균: 정배열/역배열 판단용 단기·중기·장기(오름차순 3개)
+ma_windows = [20, 60, 120]
+# 장기선. 종가가 이 이평선 위/아래인지와 기울기로 큰 추세를 본다. ma_windows의 값과 달라야 한다
+long_ma = 200
+# 장기선의 이 거래일 수 변화율(%)을 기울기로 쓴다
+slope_lag = 20
+# 2. 추세 강도: ADX/+DI/-DI 기간
+adx_period = 14
+# Choppiness Index 기간. 2 이상
+chop_period = 14
+# Efficiency Ratio 기간
+er_period = 20
+# 3. 가격 구조: 스윙 고점·저점(피벗) 확정에 필요한 좌우 봉 수. 확정이 이만큼 늦어진다
+swing_bars = 5
+# 돈치안 채널 기간(당일 제외)
+donchian_period = 20
+# 신고가/신저가 기간(252 = 52주)
+high_low_period = 252
+# 4. 모멘텀/변동성: RSI 기간
+rsi_period = 14
+# MACD 단기·장기·시그널(단기 < 장기)
+macd = [12, 26, 9]
+# 볼린저 밴드 기간과 표준편차 배수(0 초과)
+bb_period = 20
+bb_k = 2.0
+# 볼린저 밴드 폭이 최근 며칠 중 어디쯤인지 보는 기간(volatility_threshold가 이 위치와 비교한다)
+bb_rank_period = 120
+# MACD를 나눠 종목 간 비교 가능하게 하는 ATR 기간
+atr_period = 14
+# 일목균형표 전환선·기준선·선행스팬B
+ichimoku = [9, 26, 52]
+# 슈퍼트렌드 ATR 기간과 배수(0 초과)
+supertrend_period = 10
+supertrend_multiplier = 3.0
+# 종목 집계 대상: 읽어 온 구간에서 이만큼 거래일이 쌓인 종목만 집계(지표 안정 전 제외)
+min_history = 252
+# 평균 거래대금(min_avg_amount)을 계산하는 기간
+amount_window = 20
+
+[selection]
+# 아래 설명의 MA20·RSI14·20일 같은 숫자는 이 섹션 아래쪽 기간(ma_short 이하)의 초기값이다. 기간을 바꾸면 그 숫자도 바뀐다.
+# 공통 조건: 20일(amount_window) 평균 거래대금(원) 하한
+min_amount = 3_000_000_000
+# 눌림목(pullback): 종가가 MA20(ma_short)의 ±이 비율 이내(0.03 = ±3%), ADX14(adx_period)가 이 값 초과
+pullback_ma_band = 0.03
+pullback_min_adx = 20
+# 거래대금 상위(strong_liquidity): 시장 내 거래대금 순위 이하, RVOL20 초과, RSI14 초과
+strong_liquidity_max_rank = 100
+strong_liquidity_min_rvol = 1.5
+strong_liquidity_min_rsi = 50
+# 고점 근접(breakout): 종가 ≥ 20일(range_window) 고가×이 값, RVOL20 초과
+breakout_high_ratio = 0.97
+breakout_min_rvol = 1.5
+# 거래량 급증(volume_surge): RVOL20 초과
+volume_surge_min_rvol = 1.5
+# 변동성 수축(volatility_squeeze): BBW20의 252일 백분위 이하
+squeeze_max_bbw_pct = 20
+# 과매도(mean_reversion): RSI14 미만, 종가 ≤ 20일(range_window) 저가×이 값
+mean_reversion_max_rsi = 30
+mean_reversion_low_ratio = 1.03
+# 조건을 통과한 종목 중 우선순위(통과 전략 수 → 20일 평균 거래대금) 상위 몇 종목만 후보로 남길지.
+# 시장(코스피·코스닥)마다 따로 센다. 예: 5면 시장별 상위 5종목(합쳐 최대 10종목), 20이면 최대 40종목
+# 0 이상의 정수. 0이면 제한 없이 통과 종목을 모두 후보로 둔다. realtime 구독 수는 이 값 × 2(최대 50)다.
+max_candidates = 20
+
+# ── 아래는 선정 지표의 기간(거래일 수). 1 이상의 정수(소수 불가)다. 값은 업계 관행값이며 검증해서 고른 값이 아니다.
+#    · 기간을 바꾸면 지표 이름이 따라 바뀐다(ma_short = 10이면 선정 로그·후보 파일의 MA20이 MA10으로 나온다).
+#    · 기간이 짧을수록 신호가 잦아진다. 위의 기준값(RSI 30·50, ADX 20 등)은 지금 기간에 맞춘 값이라 함께 다시 잡아야 한다.
+#    · 기간을 늘리면 필요한 과거 일봉도 늘어난다(장전 준비·backtest는 필요한 만큼 더 읽고, DB에 그만큼 자료가 있어야 한다).
+#    · roc_long을 바꾼 날은 calc-indicator부터 다시 실행한다(지수 ROC를 2단계가 계산해 넘긴다).
+#    · 바꾼 뒤에는 uv run backtest로 바꾸기 전과 비교한다. 장중 분봉 신호의 20분·RSI14는 여기 값과 무관하다(코드 고정).
+# 단기·장기 이동평균(단기 < 장기). 눌림목·상대강도의 정배열, 종가와 단기선 비교, 공통 조건(둘 다 준비된 종목만)
+ma_short = 20
+ma_long = 60
+# 눌림목: 단기 이평의 이 거래일 수 변화율(%)을 기울기로 쓴다
+ma_slope_lag = 5
+# 고점 근접·과매도가 보는 최근 고가·저가 기간. 장중 돌파·지지 기준선(전일 N일 고가·저가)도 이 값이다
+range_window = 20
+# 평균 거래대금(min_amount, 후보 순위) 계산 기간
+amount_window = 20
+# RVOL: 오늘 거래량 ÷ 직전 이 기간 평균 거래량
+rvol_window = 20
+# ROC 단기(거래량 급증)·장기(상대강도. 종목과 대표지수에 같이 쓴다)
+roc_short = 5
+roc_long = 20
+# RSI 기간(거래대금 상위·과매도)
+rsi_period = 14
+# ADX·NATR 기간(눌림목·변동성 수축)
+adx_period = 14
+# 변동성 수축: 오늘 NATR을 이 거래일 수 전 NATR과 비교한다
+natr_lag = 5
+# 변동성 수축: 볼린저 밴드 폭(BBW) 기간(2 이상)과, 그 폭이 최근 며칠 중 몇 %쯤인지 보는 기간
+bbw_window = 20
+bbw_rank_window = 252
+
+[entry]
+# 장중 매수 신호(1분봉)와 신규 매수 차단 기준. 분봉 개수(최근 20개)는 신호 이름과 묶여 있어 바꿀 수 없다.
+# 거래량 확인(volume_confirmed·rvol_high): 현재 분봉 거래량 ≥ 최근 20분봉 평균 거래량 × 이 값. 0 초과
+volume_multiple = 1.5
+# VWAP 이탈(vwap_deviation, 평균회귀 매수): 현재가 < 당일 VWAP × 이 값(0.98 = VWAP보다 2% 넘게 아래). 0 초과 1 미만
+vwap_deviation_ratio = 0.98
+# 수축(squeeze, 수축 돌파 매수): 최근 20분봉 고가 ÷ 저가 < 이 값(1.02 = 고저 폭 2% 미만). 1 초과
+squeeze_range_ratio = 1.02
+# 분봉 과매도(rsi_recovery): 분봉 RSI14가 이 값 미만에서 이상으로 회복. 0 초과 100 미만
+# [selection] mean_reversion_max_rsi(일봉)와는 별개 값이다. 지금은 이 신호를 쓰는 매수 기법이 후보에 연결돼 있지 않다.
+rsi_oversold = 30
+# 일일 손실 차단: 계좌 평가액 ≤ 장 시작 평가액 × 이 값이면 그날 신규 매수 금지(0.95 = -5%). 0 초과 1 미만
+daily_loss_ratio = 0.95
+
+[exit]
+# 매도 기준. 프로그램 밖에서 산 보유 종목에도 손절·트레일링이 적용된다.
+# 손절: 현재가 ≤ 매수가 × 이 값(0.97 = -3%). 0 초과 1 미만
+stop_loss_ratio = 0.97
+# 트레일링 스탑: 최고가가 매수가보다 오른 뒤, 현재가 ≤ 최고가 × 이 값(0.98 = 고점 대비 -2%). 0 초과 1 미만
+trailing_stop_ratio = 0.98
+# 단기 목표 익절(상대강도 매수에만 적용): 현재가 ≥ 매수가 × 이 값(1.03 = +3%). 1 초과
+short_target_ratio = 1.03
