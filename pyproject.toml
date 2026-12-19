@@ -8,13 +8,30 @@ authors = [
 ]
 requires-python = ">=3.13"
 dependencies = [
+    "connectorx>=0.4.6,<0.5",
+    "exchange-calendars>=4.13.3,<5",
     "mybrokers",
+    "mydb[mariadb]",
     "myzeromq",
+    "polars>=2.1.0,<3",
+    "pyarrow>=26,<27",
     "pyzmq>=27.3.0",
 ]
 
 [project.scripts]
 mydaytrader = "mydaytrader:main"
+# 아래는 MyTrader 에서 옮긴 명령이다. 단계 명령은 주문하지 않는다: calc-indicator(2) → market-trend(3) → select(4) → stock(5) → account(6).
+# 뒤 단계는 앞 단계를 포함한다. --only 는 그 단계만, --result 는 저장된 결과를 표로 보여 준다. 1단계(collect)는 이 프로젝트에 없다.
+calc-indicator = "mydaytrader.stages:calc_indicator"
+market-trend = "mydaytrader.stages:market_trend"
+select = "mydaytrader.stages:select"
+stock = "mydaytrader.stages:stock"
+account = "mydaytrader.stages:account"
+stages = "mydaytrader.stages:show_stages"
+# 하루 자동매매(모의투자 기본, 실전은 --confirm-real). 키움 계좌로 실제 주문을 낸다.
+mytrader = "mydaytrader.trading.app:main"
+# 과거 일봉으로 종목 선정 결과의 비용 차감 수익률을 계산한다(주문·DB 쓰기 없음). 예: uv run backtest --start 2026-06-01
+backtest = "mydaytrader.backtest_cli:main"
 
 [build-system]
 requires = ["uv_build>=0.9.8,<0.10.0"]
@@ -23,3 +40,4 @@ build-backend = "uv_build"
 [tool.uv.sources]
 mybrokers = { path = "../MyBrokers", editable = true }
 myzeromq = { git = "ssh://git@github.com/namacin/MyZeroMQ", tag = "v0.2.0" }
+mydb = { path = "../MyDB", editable = true }

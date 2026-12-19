@@ -1,6 +1,7 @@
 # MyDayTrader
 
-MyZeroMQ 통신 규격(버전 1)의 소비자(C)로 동작하는 프로그램. 시세 게이트웨이(MyGateway)에 종목을 구독해 시세를 받는다. 매매 로직은 아직 없다.
+MyZeroMQ 통신 규격(버전 1)의 소비자(C)로 동작하는 프로그램. 시세 게이트웨이(MyGateway)에 종목을 구독해 시세를 받는다.
+여기에 MyTrader 의 하루 자동매매(`mytrader`)와 장전 단계 명령(2~6단계)을 옮겨 넣었다(아래 "매매 명령"). 두 부분은 아직 서로 이어져 있지 않다.
 
 - 종목 5개를 구독하고, 10초마다 가장 오래된 하나를 해지하고 새 종목 하나를 구독한다(MyGateway 의 샘플 C `mygateway-sample`과 같은 동작).
 - 받은 시세를 종목별로 세고, 주기마다 시세 표(마지막 체결·1호가·받은 수)를 로그에 남긴다. 구독하지 않은 종목의 시세는 "잘못 온 시세"로 센다.
@@ -51,6 +52,28 @@ uv run mydaytrader --codes 005930 000660 035420 005380 000270 051910   # 종목 
 
 MyZeroMQ 의 D 연결(`d.ipc`)과는 별개의 통로다. 대시보드에는 모듈(`mydaytrader`)과 노드(`c.daytrader`) 양쪽으로 보인다.
 
+## 매매 명령
+
+MyTrader 의 `mytrader`에서 수집(`collect`)·실시간 확인(`realtime`)·웹 대시보드(`dashboard`)·수정주가 재계산(`rebuild-adjustments`)을 빼고 옮겼다.
+DB 는 MyDB, 키움 접속(TR·실시간)은 MyBrokers 를 쓴다. 일봉·지수·종목마스터는 수집 프로그램이 같은 DB 에 미리 저장해 둬야 한다.
+
+| 명령 | 하는 일 |
+| --- | --- |
+| `uv run calc-indicator` | 2단계: DB 일봉으로 코스피·코스닥 시장 동향 지표 계산, `indicators.json` 저장 |
+| `uv run market-trend` | 3단계: 2 + 시장 상태(방향_변동성) 판정, `market-trend.json` 저장 |
+| `uv run select` | 4단계: 3 + 종목(후보) 선정, `candidates.json` 저장 |
+| `uv run stock` | 5단계: 4 + 후보에 종목명·매수/매도 전략 채우기, `stocks.json` 저장 |
+| `uv run account` | 6단계: 5 + 키움 계좌(주문가능금액·보유·미체결) 조회, `account.json` 저장 |
+| `uv run stages` | 위 명령 목록만 보여 준다(접속 없음) |
+| `uv run mytrader` | 하루 자동매매. 2~6단계로 후보를 준비하고 장중에 **키움 계좌로 실제 주문을 낸다**(기본 모의투자, 실전은 `--confirm-real`) |
+| `uv run backtest --start 2026-06-01` | 과거 일봉으로 선정 결과의 비용 차감 수익률 계산(주문·DB 쓰기 없음) |
+
+- 단계 명령은 주문하지 않는다. 뒤 단계는 앞 단계를 포함하고, `--only`는 그 단계만, `--result`는 저장된 결과를 표로 보여 준다. 결과 파일은 `.trading-state/select/<매매일>/`에 둔다.
+- 필요한 파일: 프로젝트 폴더의 `.sys_env`(DB 접속 정보), 한 단계 위의 `.key_env`(`KIWOOM_ENVIRONMENT`, `KIWOOM_MOCK_APP_KEY`·`SECRET_KEY`·`ACCOUNT_NUMBER` 등).
+- 장 시각·동시 매매 종목 수·수수료율은 `settings.toml`의 `[market]`·`[trading]`, 전략 기준값은 `strategy.toml`에서 바꾼다.
+- 단계·전략·주문의 자세한 설명은 MyTrader 저장소의 `docs/`(`program-flow.md`, `strategy-thresholds.md`, `modules/`)에 있다. 그 문서의 1단계와 `realtime`·`dashboard`는 여기에 없다.
+- `mytrader`는 계좌의 모든 보유 종목에 손절·15시 전량 청산을 적용한다. 자동매매 전용 계좌에서만 실행한다(`uv run mytrader --help`).
+
 ## 구조
 
 ```text
@@ -58,13 +81,22 @@ src/mydaytrader/
 ├─ __init__.py    진입점(main)
 ├─ consumer.py    C: 소켓 두 개(P용·D용), 종목 구독·교체, 시세 집계와 표, 상태 보고, 제어 처리, 명령줄
 ├─ dashlink.py    MyOrganizer 모듈 연결: 상태·페이지 데이터 발행(PUB), start·stop 명령(REP)
-└─ settings.py    설정 읽기: settings.toml 이 가리키는 파일 두 개(.key_env, .sys_env)(증권사 키, 데이터베이스 접속 정보)를 읽는다
-settings.toml            설정 파일(두 파일의 위치). 비밀값은 적지 않는다
+├─ settings.py    설정 읽기: settings.toml 이 가리키는 파일 두 개(.key_env, .sys_env)와 매매 설정([market]·[trading])을 읽는다
+├─ db.py          MyDB 로 DB 접속 만들기, 마지막 저장일 조회, mytrader 실행 중 확인
+├─ broker.py      MyBrokers 로 키움 접속 만들기, 주문 TR 을 보내기 직전의 주문 시간 검사
+├─ time_utils.py  한국 시각, 장 시각, 거래일 달력
+├─ stages.py      2~6단계 명령
+├─ backtest_cli.py 백테스트 명령
+├─ strategy/      지표 계산, DB 일봉 읽기, 시장 동향, 종목 선정, 진입·청산 판단, strategy.toml 읽기
+└─ trading/       mytrader: 진입점(app), 하루 일정(schedule), 하루 매매(day), 주문 관리·장부(order_*), 계좌 조회(account)
+strategy.toml            전략 기준값(시장 상태·후보 선정·매수 신호·손절/익절). 모든 항목이 있어야 한다
+settings.toml            설정 파일(두 파일의 위치, 장 시각, 매매 설정). 비밀값은 적지 않는다
 .sys_env.example          데이터베이스 설정 파일 견본(.sys_env 로 복사해 채운다. .sys_env 는 Git 에 넣지 않는다)
 dashboard.toml           MyOrganizer 등록 파일(id, 실행 명령, 소켓 주소, 페이지와 부품)
 tests/test_consumer.py   가짜 게이트웨이·D를 임시 ipc 폴더에 띄워 구독·교체·시세 집계·상태·제어 확인
 tests/test_dashlink.py   대시보드 쪽 소켓(SUB·REQ)으로 상태 발행과 명령 확인
 tests/test_settings.py   임시 폴더의 settings.toml·.env 로 두 파일의 위치와 읽기 확인
+tests/test_trade_glue.py 매매 코드를 MyDB·MyBrokers·설정에 잇는 부분 확인. 나머지 매매 테스트(test_day 등)는 MyTrader 에서 옮겼다
 docs/guide-c.md          C 구현 안내서(MyZeroMQ 저장소에서 복사. 원본은 그쪽 docs/protocol.md)
 ```
 

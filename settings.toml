@@ -8,3 +8,26 @@ broker = "../.key_env"
 # 데이터베이스(MariaDB) 접속 정보(견본: .sys_env.example). 이 줄을 지우면 ".sys_env"(이 폴더)를 읽는다.
 # 읽는 키: DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME
 sys = ".sys_env"
+
+# --- 아래는 매매(단계 명령·mytrader)가 쓰는 값이다. 항목을 지우면 주석에 적은 기본값을 쓴다. ---
+
+# 장 시각(한국 시각, "HH:MM"). 순서: open < entry_start < entry_end ≤ closing_auction_start < close
+# open 장중 관찰 시작, entry_start~entry_end 신규 매수, entry_end부터 보유 청산,
+# closing_auction_start부터 장중 시세 아님, close 이후 주문 차단
+[market]
+open = "09:00"
+entry_start = "09:05"
+entry_end = "15:00"
+closing_auction_start = "15:20"
+close = "15:30"
+
+[trading]
+# 자동매매(mytrader) 한 번에 매매할 종목 수. 1 이상의 정수(기본 5).
+# 구독 종목 수, 동시 보유·미체결 한도, 종목당 예산(장 시작 주문가능금액의 1/N)이 함께 바뀐다.
+max_stocks = 10
+# 계좌 전체 내역([계좌])을 남기는 간격(분). 1 이상의 정수(기본 1).
+account_report_minutes = 1
+# 매매 비용. 손절·트레일링·익절을 수수료·세금을 넣은 본전가 기준으로 판단한다. 비율로 적는다(0.00015 = 0.015%). 0 이상 1 미만.
+fee_ratio = 0.00015
+# 매도 세율: 증권거래세 + 농어촌특별세(기본 0.20%)
+sell_tax_ratio = 0.002
