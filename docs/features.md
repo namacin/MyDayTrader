@@ -184,8 +184,8 @@ P가 밀어 주는 시세는 `re`가 없는 `data`다. `body.topic`은 `trade`(�
 | --- | --- |
 | `pyzmq` | 2절, 3절의 소켓 |
 | `myzeromq`(MyZeroMQ 라이브러리, GitHub 태그 `v0.2.0`) | 2절의 규약 도우미(`make`·`decode`·`send`·`dealer`), 3절의 PUB·REP 소켓 다루기(`pubrep.serve`) |
-| `mybrokers`(`../MyBrokers`, editable) | 키움 OAuth·REST(TR)·실시간 세션(`broker.py`, `trading/`) |
-| `mydb[mariadb]`(`../MyDB`, editable) | DB 접속·주문 장부(`db.py`, `trading/order_store.py`) |
+| `mybrokers`(MyBrokers 라이브러리, GitHub `main` 브랜치) | 키움 OAuth·REST(TR)·실시간 세션(`broker.py`, `trading/`) |
+| `mydb[mariadb]`(MyDB 라이브러리, GitHub `main` 브랜치) | DB 접속·주문 장부(`db.py`, `trading/order_store.py`) |
 | `polars`·`connectorx`·`pyarrow`·`exchange-calendars` | 일봉 읽기·지표 계산, 거래일 달력 |
 
 ## 5.1 장전 단계 명령과 백테스트

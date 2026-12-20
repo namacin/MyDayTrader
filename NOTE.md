@@ -27,6 +27,8 @@
 
 - MyOrganizer 메뉴 "포지션"·"거래 내역"(탭 주문·체결·취소)(`develop`, 사용자 요청, 2026-12-21): `dashboard.toml`, `dashlink.py`의 `data()`. **늘 빈 값**(카드·열 제목만). 채우려면 `data()`가 `mytrader`의 DB(`주문계좌상태`·`주문일지`·`주문체결`)를 읽거나 `mytrader`가 직접 발행한다(사용자 결정 대기). 칸은 MyScalpingTrader `enginelink.py`의 `order_rows`와 같게.
 
+- `mybrokers`·`mydb` 의존성을 옆 폴더(editable)에서 GitHub 저장소(`main` 브랜치)로 바꿈(`develop`, 사용자 요청, 2026-12-21). 테스트 185개 OK.
+
 ## 진행 중 (중간에 멈춘 곳)
 - 하다 만 코드는 없다. 증권사 고르기 작업은 `develop`에 커밋만 했다(`main` 머지·push 는 사용자가 요청하면 한다).
 
@@ -76,5 +78,7 @@
 - `docs/guide-c.md`는 복사본이다. 원본(MyZeroMQ 의 `docs/protocol.md`)이 바뀌면 다시 가져온다.
 - 소비자(`consumer.py` `main`)는 설정에서 읽은 값(`conf.env`·`conf.database`)을 쓰지 않는다. 그 값은 매매 쪽(`db.py`·`broker.py`)이 쓴다. 소비자는 두 파일이 없어도 뜬다(로그에 `(파일이 없다)`).
   `settings.py`의 `read_env`는 MyGateway 것과 같은 코드다. `.env` 읽는 규칙을 고치면 그쪽도 맞춘다.
-- `mybrokers`·`mydb`는 `../MyBrokers`·`../MyDB` 경로를 editable 로 가리킨다(`pyproject.toml`의 `[tool.uv.sources]`). 다른 PC에서도 두 폴더가 이 프로젝트 옆에 있어야 `uv sync`가 된다.
+- `mybrokers`·`mydb`는 GitHub 저장소의 `main` 브랜치를 받는다(`pyproject.toml`의 `[tool.uv.sources]`, 2026-12-21 전에는 옆 폴더 editable).
+  옆 폴더(`../MyBrokers`·`../MyDB`)를 고쳐도 여기 반영되지 않는다. GitHub 에 push 한 뒤 `uv lock --upgrade-package mybrokers`(또는 `mydb`)와 `uv sync`를 한다.
+  MyDB 의 GitHub 기본 브랜치는 `develop`이라 `branch = "main"`을 지우면 다른 코드를 받는다.
 - `PYTHON-RULES.md`의 도구 표(MariaDB·httpx·polars)와 PowerShell 명령은 참고 프로젝트 것 그대로다.
