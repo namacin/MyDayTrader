@@ -1,5 +1,14 @@
 # 작업 상태
 
+## 2026-12-19 README 에 `uv add --editable` 사용 사실을 적음(`main`)
+
+- 완료 범위: 사용자 요청. `README.md`의 "설치와 실행" 절에 `../MyBrokers`, `../MyDB` 를 `uv add --editable`로 추가했다는 것과 editable 의 뜻을 적었다. 문서만 고쳤다.
+- 변경 파일: `README.md`, 이 문서.
+- 프로그램 구조 또는 실행 흐름: 변화 없음(코드·`pyproject.toml`은 고치지 않았다).
+- 검증 결과: `pyproject.toml`의 `[tool.uv.sources]`에 `editable = true`로 적힌 경로와 문서의 경로가 같은 것을 확인했다. 테스트는 돌리지 않았다(문서만 바뀜).
+- 미완료 항목: 없음.
+- 알려진 위험: 없음.
+
 ## 2026-12-19 MyTrader 의 mytrader(2~6단계 + 하루 자동매매)를 옮김(`develop`)
 
 - 기준일: 2026-12-19(토, 휴장일). 직전 거래일 2026-12-18, DB 일봉은 2026-12-17까지 저장돼 있었다.

@@ -10,8 +10,12 @@ MyZeroMQ 통신 규격(버전 1)의 소비자(C)로 동작하는 프로그램. �
 
 ## 설치와 실행
 
+증권사 API 라이브러리 `MyBrokers`와 DB 라이브러리 `MyDB`를 옆 폴더에서 `uv add --editable ../MyBrokers`, `uv add --editable ../MyDB`로 추가했다
+(editable: 그 폴더의 코드를 복사하지 않고 바로 읽는 방식. 그 폴더의 코드를 고치면 다시 설치하지 않아도 반영된다).
+`uv sync` 전에 `../MyBrokers`, `../MyDB` 폴더가 이 폴더 옆에 있어야 한다.
+
 ```sh
-uv sync                                               # ../MyBrokers 폴더가 옆에 있어야 한다(editable 의존성)
+uv sync                                               # ../MyBrokers, ../MyDB 폴더가 옆에 있어야 한다(editable 의존성)
 uv run mydaytrader                                    # 노드 id c.daytrader, 종목 5개 구독, 10초마다 하나 교체
 uv run mydaytrader --id c.day2 --count 7 --interval 5 # 하나 더 띄울 때는 id 를 다르게 준다
 uv run mydaytrader --codes 005930 000660 035420 005380 000270 051910   # 종목 묶음을 직접 준다(--count 보다 많아야 한다)
