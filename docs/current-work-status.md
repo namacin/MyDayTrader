@@ -1,5 +1,14 @@
 # 작업 상태
 
+## 2026-12-21 MyOrganizer "포지션"·"거래 내역" 메뉴(빈 카드)(`develop`)
+
+- 기준일: 2026-12-21.
+- 완료 범위: 사용자 요청(초단타 매매와 같은 두 메뉴, "데이터가 없어도 카드는 그려줘"). `dashboard.toml`에 페이지 `positions`·`history`(탭 주문·체결·취소), `dashlink.py`의 `data()`가 빈 값을 보낸다.
+- 변경 파일: `dashboard.toml`, `src/mydaytrader/dashlink.py`, `tests/test_dashlink.py`, `docs/features.md`, `docs/glossary.md`, `NOTE.md`, 이 문서.
+- 검증 결과: 테스트 전부 OK, `uvx pyflakes` 출력 없음. MyOrganizer `load_module`이 페이지 넷을 읽음. 시험용 MyOrganizer(127.0.0.1)에 가짜 발행으로 두 페이지를 헤드리스 크롬으로 찍어 카드·열 제목·"빈 목록이에요."를 확인.
+- 미완료 항목: 실제 값. 주문은 `mytrader`가 DB 에 쓰고 이 프로그램에는 없다.
+- 알려진 위험: 화면이 비어 있어 매매가 없는 것처럼 보일 수 있다(`mytrader`가 돌아도 여기 표는 비어 있다).
+
 ## 2026-12-20 MyOrganizer "모듈별 증권사 고르기"에 붙임(`develop`)
 
 - 기준일: 2026-12-20.

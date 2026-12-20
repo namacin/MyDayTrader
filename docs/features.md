@@ -114,6 +114,10 @@ P가 밀어 주는 시세는 `re`가 없는 `data`다. `body.topic`은 `trade`(�
 - 페이지에 명령 폼·줄 버튼은 없다. 시작·정지는 개요(`/m/mydaytrader`)에 있다.
 - 구독 중인 종목이 없으면(게이트웨이가 꺼져 있을 때 등) `quotes`는 빈 목록이다.
 
+서브메뉴 "포지션"(`/m/mydaytrader/positions`)과 "거래 내역"(`/m/mydaytrader/history`, 탭 주문·체결·취소)도 있다(2026-12-21, 사용자 요청).
+칸은 MyScalpingTrader 의 같은 이름 메뉴와 같다(8803 의 보유 포지션·미체결 주문·오늘 거래 내역 카드). 주제 `position_summary`·`positions`·`orders`·`order_log`·`fills`·`trades`·`cancels`.
+**지금은 늘 비어 있다**: 주문은 `mytrader`(`trading/app.py`)가 DB(`주문계좌상태`·`주문일지`·`주문체결`)에 쓰고, 대시보드가 띄우는 이 프로그램에는 없다. 화면에는 카드와 열 제목만 나온다(사용자 지시 "데이터가 없어도 카드는 그려줘").
+
 ## 4. 명령줄과 로그
 
 `uv run mydaytrader [옵션]`
@@ -224,7 +228,7 @@ MyTrader 와 다른 점: 환경 이름이 `production` 대신 `real`이다(상�
 | 파일 | 확인하는 것 | 개수 |
 | --- | --- | --- |
 | `tests/test_consumer.py` | 2절: 메시지·인자 검사, 구독과 시세 표, 잘못 온 시세, 교체 뒤 게이트웨이 구독표와 일치, 구독 실패, 상태·제어, P·D 없이 살아 있기 | 7 |
-| `tests/test_dashlink.py` | 3절: 상태 발행, 페이지 데이터(`summary`·`quotes`), `start`·`stop`, 잘못된 명령에도 답하기, 증권사 고르기(`set_broker`), 끝나는 노드를 살리지 않기 | 5 |
+| `tests/test_dashlink.py` | 3절: 상태 발행, 페이지 데이터(`summary`·`quotes`·빈 `fills`), `start`·`stop`, 잘못된 명령에도 답하기, 증권사 고르기(`set_broker`), 끝나는 노드를 살리지 않기 | 5 |
 | `tests/test_trade_glue.py` | 5절: 설정 절 읽기, 마지막 저장일, 단계 목록, 환경 이름, 주문 시간 검사, 계좌 잠금 연결 | 11 |
 | `tests/test_critical_fixes.py`·`test_order_management.py`·`test_day.py`·`test_exit_signals.py`·`test_market_trend.py`·`test_schedule.py`·`test_backtest.py` | 5.1·5.2절: MyTrader 에서 옮긴 테스트(계좌 대조, 주문 장부, 하루 매매, 청산 신호, 시장 동향, 일정, 백테스트) | 158 |
 | `tests/test_settings.py` | 4.1절: 기본 위치(`../.key_env`), 상대·절대 경로, 파일이 없을 때, 잘못된 경로, 데이터베이스 설정 파일 읽기·기본 포트·위치 바꾸기·잘못된 포트, 고른 증권사 기록(`save_broker`: 새로 만들기·끝에 더하기·다시 쓰지 않기·다른 절이 있을 때) | 4 |

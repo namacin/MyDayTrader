@@ -37,3 +37,66 @@ sortable = true
 [[pages.parts]]
 kind = "text"
 text = "종목 5개를 구독하고 10초마다 가장 오래된 하나를 바꿔요. '잘못 온 시세'는 0이어야 정상이에요. 매매는 아직 하지 않아요."
+
+# 아래 두 메뉴는 아직 늘 비어 있다: 주문은 mytrader(trading/app.py)가 DB 에 쓰고 이 프로그램(consumer)에는 없다(dashlink.py 의 data() 주석).
+# 칸은 MyScalpingTrader dashboard.toml 의 "포지션"·"거래 내역"과 같다(8803 의 보유 포지션·미체결 주문·오늘 거래 내역 카드).
+[[pages]]                               # 서브메뉴 "포지션" (/m/mydaytrader/positions)
+id = "positions"
+title = "포지션"
+icon = "account_balance_wallet"
+
+[[pages.parts]]
+kind = "cards"                          # 보유 종목 수, 평가 손익 합, 실현 손익(원)
+topic = "position_summary"
+
+[[pages.parts]]
+kind = "table"
+title = "보유 포지션"
+topic = "positions"
+columns = ["종목", "수량", "평균가", "현재가", "평가 손익"]
+signed = ["평가 손익"]
+flash = true
+
+[[pages]]                               # 서브메뉴 "거래 내역" (/m/mydaytrader/history)
+id = "history"
+title = "거래 내역"
+icon = "receipt_long"
+
+[[pages.parts]]
+kind = "table"
+title = "미체결 주문"
+tab = "주문"
+topic = "orders"
+columns = ["종목", "매매", "수량", "가격", "체결", "상태", "주문번호", "시각"]
+
+[[pages.parts]]
+kind = "table"
+title = "오늘 주문"
+tab = "주문"
+topic = "order_log"
+columns = ["시각", "종목", "매매", "수량", "가격", "체결", "상태", "주문번호", "사유"]
+sortable = true
+
+[[pages.parts]]
+kind = "table"
+title = "체결 내역"
+tab = "체결"
+topic = "fills"
+columns = ["체결 시각", "종목", "매매", "체결 수량", "평균 체결가", "체결 금액", "주문번호"]
+sortable = true
+
+[[pages.parts]]
+kind = "table"
+title = "오늘 거래 내역"
+tab = "체결"
+topic = "trades"
+columns = ["종목", "수량", "매입가", "매도가", "비용", "순손익", "청산 이유", "청산 시각"]
+signed = ["순손익"]
+
+[[pages.parts]]
+kind = "table"
+title = "취소 내역"
+tab = "취소"
+topic = "cancels"
+columns = ["취소 시각", "종목", "매매", "가격", "주문 수량", "체결", "취소 수량", "주문번호"]
+sortable = true
