@@ -7,6 +7,7 @@ import shutil
 import tempfile
 from pathlib import Path
 import unittest
+from unittest import mock
 
 import zmq
 import zmq.asyncio
@@ -105,6 +106,19 @@ class DashlinkTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse((await self.command(b"not json"))["ok"])
         self.assertFalse((await self.command(b"[1]"))["ok"])
         self.assertTrue((await self.command(b'{"cmd": "stop"}'))["ok"])
+
+    async def test_set_broker(self):
+        # 키움만 받는다. 받으면 settings.toml 에 기록한다(진짜 파일을 건드리지 않게 기록 함수를 바꿔 끼운다)
+        saved = []
+        with mock.patch("mydaytrader.settings.save_broker", saved.append):
+            self.assertEqual(await self.command(b'{"cmd": "set_broker", "args": {"broker": "kis"}}'),
+                             {"ok": False, "message": "키움만 쓸 수 있어요"})
+            self.assertFalse((await self.command(b'{"cmd": "set_broker"}'))["ok"])
+            self.assertEqual(saved, [])
+            self.assertTrue((await self.command(b'{"cmd": "set_broker", "args": {"broker": "kiwoom"}}'))["ok"])
+            self.assertEqual(saved, ["kiwoom"])
+        with mock.patch("mydaytrader.settings.save_broker", side_effect=OSError("읽기 전용")):  # 쓰지 못하면 대시보드도 기록하지 않게 ok: false
+            self.assertFalse((await self.command(b'{"cmd": "set_broker", "args": {"broker": "kiwoom"}}'))["ok"])
 
     async def test_stopping_node_is_not_revived(self):
         self.p.state = "stopping"

@@ -1,5 +1,32 @@
 # 작업 상태
 
+## 2026-12-20 MyOrganizer "모듈별 증권사 고르기"에 붙임(`develop`)
+
+- 기준일: 2026-12-20.
+- 완료 범위: 규격(`../MyOrganizer/docs/module-guide.md` 2.5절)대로 이 프로그램이 키움을 골라 둘 수 있게 했다.
+  `dashboard.toml` 맨 위 표에 `brokers = ["kiwoom"]`. `dashlink.py`의 `handle`이 `set_broker` 명령을 받는다:
+  `"kiwoom"`이면 `settings.toml`의 `[broker] name`을 확인하고(없으면 파일 끝에 더한다) `ok: true`, 그 밖이면 "키움만 쓸 수 있어요"로 `ok: false`.
+  `settings.toml`에는 `[broker] name = "kiwoom"`을 미리 적어 두었다(화면에서 고를 때 Git 이 추적하는 파일이 바뀌지 않게).
+- 변경 파일: `dashboard.toml`, `settings.toml`, `src/mydaytrader/dashlink.py`, `src/mydaytrader/settings.py`(`save_broker`), `tests/test_dashlink.py`, `tests/test_settings.py`, `README.md`, `docs/features.md`, `docs/glossary.md`, `NOTE.md`, 이 문서.
+- 프로그램 구조 또는 실행 흐름: 대시보드 설정 화면에서 키움 버튼 → `{"cmd": "set_broker", "args": {"broker": "kiwoom"}}` → `handle` → `settings.save_broker` → 응답 → 대시보드가 `runtime/brokers.json`에 기록.
+  접속은 바뀌지 않는다(키움 고정, `broker.py`). C의 상태(`paused`·`stopping`)와 상관없이 받는다.
+- 검증 결과: 테스트 185개 OK(전 183 + `test_set_broker` + `test_save_broker`), `uvx pyflakes src tests` 출력 없음. `dashboard.toml`을 읽어 `brokers`가 맨 위 표에 있고 `[link]`에 들어가지 않은 것을 확인했다.
+- 미완료 항목: 대시보드 화면에서는 눌러 보지 않았다. 떠 있는 `mydaytrader`는 다시 띄우지 않았다(옛 코드라 `set_broker`에 "모르는 명령"으로 답한다).
+- 알려진 위험: `handle`은 `--settings`로 준 파일이 아니라 저장소 루트의 `settings.toml`에 기록한다. 손으로 `[broker]` 절을 다른 내용으로 고쳐 두면 고쳐 쓰지 않고 `ok: false`로 답한다.
+
+## 2026-12-19 용어 정리 문서 `docs/glossary.md` 추가(`develop`)
+
+- 기준일: 2026-12-19.
+- 완료 범위: 이 저장소의 문서·설정 파일·로그·코드에서 쓰는 낱말의 뜻을 `docs/glossary.md` 한 문서에 모았다.
+  맨 앞에 "헷갈리기 쉬운 짝" 표(11개), 그 뒤에 묶음 9개(프로그램과 저장소, 통신 규격, 소비자의 동작, 대시보드 모듈 연결, 설정과 비밀값, 매매 명령과 단계, 시장 상태와 종목 선정, 매수·매도와 주문, 작업 문서에서 쓰는 말).
+  `README.md`의 "문서" 목록에 이 문서를 가리키는 줄을 더했다. 코드는 고치지 않았다.
+- 변경 파일: `docs/glossary.md`(새 파일), `README.md`, `NOTE.md`, 이 문서.
+- 프로그램 구조 또는 실행 흐름: 바뀐 것 없음(문서만).
+- 검증 결과: 표에 적은 함수·클래스·파일·옵션 이름이 실제로 있는지 `grep`으로 확인했다. 코드 변경이 없어 테스트는 돌리지 않았다.
+- 미완료 항목: 갱신 규칙("커밋하기 전에 용어 문서 확인")은 규칙 문서라 `main`의 `PROJECT-RULES.md` 2절에 따로 적는다.
+- 알려진 위험: `strategy.toml`의 주석은 단기 목표 익절이 "상대강도 매수에만 적용"된다고 하지만 코드(`EXIT_BY_ENTRY`)는 단기 반등 매수에도 잇는다. 용어 문서는 코드대로 적었다(주석과 코드 가운데 어느 쪽이 맞는지는 확인하지 않았다).
+  지표(RSI·ADX 등)의 뜻은 일반적인 설명이고 계산식은 `strategy/indicators.py`를 본다.
+
 ## 2026-12-19 README 에 `uv add --editable` 사용 사실을 적음(`main`)
 
 - 완료 범위: 사용자 요청. `README.md`의 "설치와 실행" 절에 `../MyBrokers`, `../MyDB` 를 `uv add --editable`로 추가했다는 것과 editable 의 뜻을 적었다. 문서만 고쳤다.

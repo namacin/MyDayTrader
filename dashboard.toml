@@ -7,6 +7,9 @@ icon = "trending_up"
 # 이 폴더를 현재 폴더로 해서 실행된다. --dashboard 로 아래 [link] 주소를 읽어 연다.
 # --no-active: 대시보드가 물려준 VIRTUAL_ENV(대시보드의 .venv)를 보지 않게 한다. 없으면 uv 가 실행할 때마다 경고를 로그에 찍는다.
 command = ["uv", "run", "--no-active", "mydaytrader", "--dashboard", "dashboard.toml"]
+# 이 프로그램이 쓸 수 있는 증권사(MyBrokers 의 폴더 이름). 대시보드 설정 화면의 "증권사" 구역에서 고르면 set_broker 명령이 온다(dashlink.py).
+# 키움만 쓴다(broker.py). 여기서 키움을 골라 두면 다른 모듈은 키움을 고르지 못한다. 반드시 [link] 위에 둔다(아래에 두면 [link] 의 항목이 된다).
+brokers = ["kiwoom"]
 standard_commands = true                # 개요에 시작·정지 버튼을 낸다(start·stop 명령을 받는다: 종목 교체를 켜고 끈다)
 
 [link]

@@ -95,6 +95,8 @@ P가 밀어 주는 시세는 `re`가 없는 `data`다. `body.topic`은 `trade`(�
 | 숫자(`metrics`) | 구독 종목, 받은 시세, 잘못 온 시세 |
 | `start` 명령 | C의 `state`를 `running`으로(종목 교체를 다시 한다) |
 | `stop` 명령 | C의 `state`를 `paused`로(종목 교체만 멈춘다). 프로세스는 남는다 |
+| 증권사 고르기 | `dashboard.toml` 맨 위 표의 `brokers = ["kiwoom"]`(규격 2.5절). 대시보드 설정 화면의 "증권사" 구역에서 키움만 고를 수 있다 |
+| `set_broker` 명령 | `args`의 `broker`가 `"kiwoom"`이면 `settings.toml`의 `[broker] name = "kiwoom"`을 확인하고(절이 없으면 파일 끝에 더한다) `ok: true`("키움을 골랐어요"). 그 밖의 값·`args` 없음은 `ok: false`("키움만 쓸 수 있어요"). 파일에 쓰지 못하거나 다른 내용의 `[broker]` 절이 있으면 `ok: false`. C의 상태와 상관없이 받는다. 기록일 뿐이라 이 값으로 접속이 바뀌지는 않는다(키움 고정, `broker.py`) |
 | 그 밖의 명령, 깨진 JSON | `ok: false`로 답한다 |
 | 끝나는 중(`stopping`)일 때의 명령 | 거절한다(끝나는 노드를 다시 살리지 않는다) |
 
@@ -222,10 +224,10 @@ MyTrader 와 다른 점: 환경 이름이 `production` 대신 `real`이다(상�
 | 파일 | 확인하는 것 | 개수 |
 | --- | --- | --- |
 | `tests/test_consumer.py` | 2절: 메시지·인자 검사, 구독과 시세 표, 잘못 온 시세, 교체 뒤 게이트웨이 구독표와 일치, 구독 실패, 상태·제어, P·D 없이 살아 있기 | 7 |
-| `tests/test_dashlink.py` | 3절: 상태 발행, 페이지 데이터(`summary`·`quotes`), `start`·`stop`, 잘못된 명령에도 답하기, 끝나는 노드를 살리지 않기 | 4 |
+| `tests/test_dashlink.py` | 3절: 상태 발행, 페이지 데이터(`summary`·`quotes`), `start`·`stop`, 잘못된 명령에도 답하기, 증권사 고르기(`set_broker`), 끝나는 노드를 살리지 않기 | 5 |
 | `tests/test_trade_glue.py` | 5절: 설정 절 읽기, 마지막 저장일, 단계 목록, 환경 이름, 주문 시간 검사, 계좌 잠금 연결 | 11 |
 | `tests/test_critical_fixes.py`·`test_order_management.py`·`test_day.py`·`test_exit_signals.py`·`test_market_trend.py`·`test_schedule.py`·`test_backtest.py` | 5.1·5.2절: MyTrader 에서 옮긴 테스트(계좌 대조, 주문 장부, 하루 매매, 청산 신호, 시장 동향, 일정, 백테스트) | 158 |
-| `tests/test_settings.py` | 4.1절: 기본 위치(`../.key_env`), 상대·절대 경로, 파일이 없을 때, 잘못된 경로, 데이터베이스 설정 파일 읽기·기본 포트·위치 바꾸기·잘못된 포트 | 3 |
+| `tests/test_settings.py` | 4.1절: 기본 위치(`../.key_env`), 상대·절대 경로, 파일이 없을 때, 잘못된 경로, 데이터베이스 설정 파일 읽기·기본 포트·위치 바꾸기·잘못된 포트, 고른 증권사 기록(`save_broker`: 새로 만들기·끝에 더하기·다시 쓰지 않기·다른 절이 있을 때) | 4 |
 
 ## 7. 없앤 기능
 

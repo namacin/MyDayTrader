@@ -9,6 +9,11 @@ broker = "../.key_env"
 # 읽는 키: DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME
 sys = ".sys_env"
 
+# 쓰는 증권사. 키움만 된다(broker.py). 대시보드(MyOrganizer) 설정 화면의 "증권사"에서 키움을 고르면 이 절을 확인하고, 없으면 파일 끝에 더한다.
+# 기록일 뿐이다: 이 절을 지우거나 고쳐도 프로그램은 키움에 붙는다.
+[broker]
+name = "kiwoom"
+
 # --- 아래는 매매(단계 명령·mytrader)가 쓰는 값이다. 항목을 지우면 주석에 적은 기본값을 쓴다. ---
 
 # 장 시각(한국 시각, "HH:MM"). 순서: open < entry_start < entry_end ≤ closing_auction_start < close

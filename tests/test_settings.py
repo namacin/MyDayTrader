@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from mydaytrader.settings import load
+from mydaytrader.settings import flat, load, save_broker
 
 
 class LoadEnvTest(unittest.TestCase):
@@ -51,6 +51,22 @@ class LoadEnvTest(unittest.TestCase):
             (self.dir / "db.env").write_text(f"DB_PORT={bad}\n", encoding="utf-8")
             with self.assertRaises(ValueError, msg=bad):
                 load(self.file)
+
+    def test_save_broker(self):
+        save_broker("kiwoom", self.file)  # 파일이 없으면 만든다
+        self.assertEqual(flat(self.file), {"broker.name": "kiwoom"})
+        self.file.write_text('[env_files]\nsys = "db.env"\n\n[market]\nopen = "09:00"\n', encoding="utf-8")
+        save_broker("kiwoom", self.file)  # 절이 없으면 끝에 더하고, 있던 내용은 그대로 둔다
+        self.assertEqual(flat(self.file), {"market.open": "09:00", "broker.name": "kiwoom"})
+        self.assertEqual(load(self.file).sys_env_file, self.dir / "db.env")
+        before = self.file.read_text(encoding="utf-8")
+        save_broker("kiwoom", self.file)  # 이미 같은 값이면 다시 쓰지 않는다(절이 두 번 생기면 TOML 오류다)
+        self.assertEqual(self.file.read_text(encoding="utf-8"), before)
+        for bad in ('[broker]\nname = "kis"\n', "[broker]\n", "broker = 1\n", "[broker\n"):  # 다른 내용의 절·문법 오류는 고쳐 쓰지 않고 알린다
+            self.file.write_text(bad, encoding="utf-8")
+            with self.assertRaises(ValueError, msg=bad):
+                save_broker("kiwoom", self.file)
+            self.assertEqual(self.file.read_text(encoding="utf-8"), bad)
 
 
 if __name__ == "__main__":

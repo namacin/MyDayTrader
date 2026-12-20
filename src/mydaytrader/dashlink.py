@@ -1,10 +1,12 @@
-"""MyOrganizer 모듈 규격의 프로그램 쪽: 상태와 페이지 데이터를 PUB 로 발행하고 start·stop 명령을 REP 로 받는다.
+"""MyOrganizer 모듈 규격의 프로그램 쪽: 상태와 페이지 데이터를 PUB 로 발행하고 start·stop·set_broker 명령을 REP 로 받는다.
 
 규격은 MyOrganizer 저장소의 docs/module-guide.md 4.1절이다. 주소는 dashboard.toml 의 [link]에만 적는다.
 MyZeroMQ 규격의 D 연결(consumer.py 의 d 소켓)과는 별개다. 이쪽은 대시보드가 프로세스를 띄우고 끄는 "모듈"로 붙기 위한 것이다.
 """
 
 from myzeromq import pubrep
+
+from mydaytrader import settings
 
 # C의 state → 모듈 규격의 (state, 화면에 보일 한 줄 설명). 표에 없는 값(stopping 등)은 idle 로 보낸다.
 STATES = {"running": ("running", "종목을 구독해 시세를 받고 있어요"), "paused": ("idle", "종목 교체를 멈췄어요")}
@@ -36,6 +38,15 @@ def handle(node, request) -> dict:
     request: pubrep.serve 가 JSON 으로 풀어 준 값. 깨진 JSON 이면 None 이다.
     """
     cmd = request.get("cmd") if isinstance(request, dict) else None
+    if cmd == "set_broker":  # 대시보드 설정 화면의 "증권사" 구역(규격 2.5절). 노드의 상태와 상관없이 받는다(연결을 바꾸지 않는 기록이다)
+        args = request.get("args")
+        if not isinstance(args, dict) or args.get("broker") != "kiwoom":
+            return {"ok": False, "message": "키움만 쓸 수 있어요"}
+        try:
+            settings.save_broker("kiwoom")
+        except (OSError, ValueError) as error:  # 쓰기 실패, settings.toml 문법 오류, 손으로 적은 다른 [broker] 절
+            return {"ok": False, "message": f"설정 파일에 기록하지 못했어요: {error}"}
+        return {"ok": True, "message": "키움을 골랐어요"}
     if not isinstance(cmd, str) or cmd not in COMMANDS:
         return {"ok": False, "message": f"모르는 명령이에요: {cmd}"}
     if node.state not in STATES:  # 끝나는 중(stopping)인 노드를 다시 살리지 않는다
