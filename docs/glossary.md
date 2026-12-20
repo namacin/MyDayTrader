@@ -97,6 +97,7 @@
 | 용어 | 뜻 | 코드·문서 |
 | --- | --- | --- |
 | `settings.toml` | 설정 파일. 비밀값 파일 두 개의 위치(`[env_files]`), 장 시각(`[market]`), 매매 설정(`[trading]`). 비밀값은 적지 않는다 | `settings.py`의 `load`, `--settings` |
+| `[broker]`의 `name` | 고른 증권사. 키움(`"kiwoom"`)만 된다. 대시보드 설정 화면의 "증권사"에서 고르면 오는 `set_broker` 명령이 확인하고, 절이 없으면 더한다. 기록일 뿐이고 접속은 늘 키움이다. `[env_files]`의 `broker`(키 파일 위치)와 다른 것이다 | `settings.py`의 `save_broker`, `dashlink.py`의 `handle` |
 | `[env_files]`의 `broker` / `sys` | 증권사 키 파일 / 데이터베이스 설정 파일의 위치. 상대 경로는 `settings.toml`이 있는 폴더 기준이다 | 기본 `../.key_env`, `.sys_env` |
 | `.key_env` | 증권사 키 파일(`KIWOOM_ENVIRONMENT`, `KIWOOM_MOCK_APP_KEY` 등, 텔레그램 값). Git 에 넣지 않는다 | |
 | `.sys_env` | 데이터베이스(MariaDB) 접속 정보 파일(`DB_HOST`·`DB_PORT`·`DB_USER`·`DB_PASSWORD`·`DB_NAME`). 견본은 `.sys_env.example` | `settings.py`의 `database` |

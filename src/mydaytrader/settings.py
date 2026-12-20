@@ -115,6 +115,24 @@ except ValueError as _error:  # tomllib.TOMLDecodeError 도 ValueError 다
     raise SystemExit(f"settings.toml 설정 오류: {_error}") from None
 
 
+def save_broker(name: str, file: Path = SETTINGS_PATH) -> None:
+    """고른 증권사를 settings.toml(file)의 [broker] name 에 기록한다. 이미 같은 값이면 파일을 건드리지 않는다.
+
+    [broker] 절이 없으면 파일 끝에 더한다(파일이 없으면 만든다). 다른 내용의 [broker] 절이 이미 있으면 ValueError:
+    shortcut: 있는 절을 고쳐 쓰지 않는다(TOML 을 쓰는 표준 라이브러리가 없고 고를 수 있는 값이 키움 하나뿐이다), 증권사가 둘 이상이 되면 값을 바꿔 쓰는 코드로 바꾼다.
+    """
+    try:
+        text = file.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        text = ""
+    section = tomllib.loads(text).get("broker")  # 문법 오류(TOMLDecodeError)도 ValueError 다
+    if section == {"name": name}:
+        return
+    if section is not None:
+        raise ValueError(f"{file.name} 의 [broker] 절을 손으로 고쳐 주세요")
+    file.write_text(f'{text.rstrip()}\n\n[broker]\nname = "{name}"\n'.lstrip(), encoding="utf-8")
+
+
 def load_dotenv() -> None:
     """증권사 키 파일(.key_env)의 값을 환경변수로 올린다. 이미 있는 환경변수는 덮어쓰지 않는다.
 

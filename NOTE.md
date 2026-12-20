@@ -1,5 +1,5 @@
 # 작업 노트
-마지막 업데이트: 2026-12-19 / 작업한 컴퓨터: lifeiseggs
+마지막 업데이트: 2026-12-20 / 작업한 컴퓨터: lifeiseggs
 
 ## 현재 목표
 - 게이트웨이에서 시세를 받는 소비자(C) 위에 데이트레이딩 로직을 올린다.
@@ -23,14 +23,15 @@
 - MyTrader 의 `mytrader`를 옮김(`develop`, 2026-12-19): 2~6단계 명령(`stages.py`)·`strategy/`·`trading/`(하루 자동매매)·`backtest_cli.py`. `collect`·`realtime`·`dashboard`·`rebuild-adjustments`는 뺐다(사용자 지시).
   DB 는 MyDB(`db.py`), 키움은 MyBrokers(`broker.py`). 테스트 183개 OK. 2~5단계는 실제 DB 로 확인(후보 37종목), 키움에 붙는 6단계와 `mytrader`는 돌려 보지 않았다.
 - 용어 정리 문서 `docs/glossary.md`(`develop`, 2026-12-19): 헷갈리기 쉬운 짝 표와 묶음 9개. `README.md` 문서 목록에 한 줄. 코드 변경 없음.
+- MyOrganizer "모듈별 증권사 고르기"에 붙임(`develop`, 2026-12-20): `dashboard.toml`의 `brokers = ["kiwoom"]`, `dashlink.py` `handle`의 `set_broker`, `settings.py`의 `save_broker`, `settings.toml`의 `[broker] name`. 테스트 185개 OK. 대시보드 화면에서는 눌러 보지 않았다.
 
 ## 진행 중 (중간에 멈춘 곳)
-- 하다 만 코드는 없다. MyTrader 를 옮긴 작업은 `main`에 머지하고 push 했다(2026-12-19).
+- 하다 만 코드는 없다. 증권사 고르기 작업은 `develop`에 커밋만 했다(`main` 머지·push 는 사용자가 요청하면 한다).
 
 ## 다음에 할 일 (우선순위 순)
 - (매매) 이 폴더에 `.sys_env`를 만든다(`../MyTrader_devel/.sys_env`와 같은 DB 값). 그다음 `uv run account`(키움 토큰을 새로 받는다. 같은 앱키를 쓰는 프로그램이 떠 있지 않을 때)로 6단계를 확인한다.
 - (매매) 거래일 아침에 모의투자로 `uv run mytrader`를 돌려 `runtime/mytrader/<날짜>-mock.log`를 본다. 실시간 접속이 안 되면 `trading/day.py` `start_session`의 `RealtimeSession`에 `url="wss://mockapi.kiwoom.com:10000/api/websocket"`을 준다.
-- (매매) `main`에서 `PROJECT-RULES.md`의 저장소 구성(`../MyDB`)·코드 구조 그림·브랜치 표(`strategy.toml`)를 고친다.
+- (대시보드) `mydaytrader`를 껐다 켠 뒤(새 코드) 모듈 설정 화면(`/m/mydaytrader/settings`)의 "증권사"에서 키움을 고른다. "키움을 골랐어요"가 나오고 다른 모듈에서 키움이 "데이트레이딩 사용 중"으로 막히는지 본다.
 - (매매) 소비자(C)가 받는 게이트웨이 시세와 `mytrader`를 이을지 정한다. 지금 `mytrader`는 키움 실시간을 직접 받는다(게이트웨이는 주문 통보를 주지 않는다).
 0. 대시보드 설정 화면의 사용 스위치로 이 프로그램을 껐다 켜서 새 코드(라이브러리 사용)로 띄우고, 게이트웨이에서 시세를 받는지·현황과 모듈 화면이 전과 같은지 본다.
 1. 장중에 실제 게이트웨이(토스)에 붙여 시세 표의 칸과 `잘못 온 시세 0`을 확인.
@@ -48,6 +49,8 @@
 - 코드 작업은 `develop`, 단순한 문서 작업과 규칙 문서는 `main`에서 한다(사용자 지시, `PROJECT-RULES.md` 3절).
 
 ## 주의할 점 / 알려진 문제
+- `set_broker`는 `--settings`로 준 파일이 아니라 저장소 루트의 `settings.toml`(`settings.SETTINGS_PATH`)에 기록한다. `[broker]` 절이 다른 내용으로 있으면 고쳐 쓰지 않고 `ok: false`로 답한다(손으로 고친다).
+  `settings.toml`의 `[broker] name`은 기록일 뿐이다. 접속은 `broker.py`가 늘 키움으로 한다.
 - 커밋하기 전에 `docs/glossary.md`(용어 정리)를 확인한다. 새 낱말을 더하고, 뜻이 바뀐 낱말을 고치고, 없어진 낱말은 지운다.
 - `strategy/`·`trading/`·`stages.py`·`backtest_cli.py`·`time_utils.py`와 `tests/`의 7개 파일은 MyTrader(`../MyTrader_devel`)에서 옮긴 것이다. 로직 설명은 그쪽 `docs/`에 있다. 그쪽에서 로직을 고치면 여기도 맞춘다.
   환경 이름은 `real`이다(MyTrader 는 `production`). TR 은 `rest.run(TR(), 한글이름=값)`으로 부른다. KT00009 의 거래소 인자는 `거래소`다.

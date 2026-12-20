@@ -48,6 +48,7 @@ uv run mydaytrader --codes 005930 000660 035420 005380 000270 051910   # 종목 
 | 정지 / 시작 | 프로세스는 그대로 두고 종목 교체만 멈춘다 / 다시 한다(C의 `paused` / `running`). 구독 중인 종목의 시세는 계속 받는다 |
 | 종료 | `SIGTERM`. 구독을 모두 해지하고 D에 `stopped`를 보고한 뒤 끝난다 |
 | 상태 표시 | 1초마다 상태와 숫자 셋(구독 종목·받은 시세·잘못 온 시세)을 발행한다 |
+| 설정 화면의 "증권사" | 키움만 고를 수 있다(`dashboard.toml`의 `brokers = ["kiwoom"]`). 고르면 `settings.toml`의 `[broker] name`을 확인하고(없으면 더한다) 대시보드가 "데이트레이딩 사용 중"으로 기록해 다른 모듈이 키움을 고르지 못한다 |
 | 서브메뉴 "시세" | 숫자 카드 넷(구독 종목·받은 시세·잘못 온 시세·교체 횟수)과 구독 중인 종목의 시세 표 |
 
 MyZeroMQ 의 D 연결(`d.ipc`)과는 별개의 통로다. 대시보드에는 모듈(`mydaytrader`)과 노드(`c.daytrader`) 양쪽으로 보인다.
@@ -80,7 +81,7 @@ DB 는 MyDB, 키움 접속(TR·실시간)은 MyBrokers 를 쓴다. 일봉·지�
 src/mydaytrader/
 ├─ __init__.py    진입점(main)
 ├─ consumer.py    C: 소켓 두 개(P용·D용), 종목 구독·교체, 시세 집계와 표, 상태 보고, 제어 처리, 명령줄
-├─ dashlink.py    MyOrganizer 모듈 연결: 상태·페이지 데이터 발행(PUB), start·stop 명령(REP)
+├─ dashlink.py    MyOrganizer 모듈 연결: 상태·페이지 데이터 발행(PUB), start·stop·set_broker 명령(REP)
 ├─ settings.py    설정 읽기: settings.toml 이 가리키는 파일 두 개(.key_env, .sys_env)와 매매 설정([market]·[trading])을 읽는다
 ├─ db.py          MyDB 로 DB 접속 만들기, 마지막 저장일 조회, mytrader 실행 중 확인
 ├─ broker.py      MyBrokers 로 키움 접속 만들기, 주문 TR 을 보내기 직전의 주문 시간 검사
@@ -95,7 +96,7 @@ settings.toml            설정 파일(두 파일의 위치, 장 시각, 매매 
 dashboard.toml           MyOrganizer 등록 파일(id, 실행 명령, 소켓 주소, 페이지와 부품)
 tests/test_consumer.py   가짜 게이트웨이·D를 임시 ipc 폴더에 띄워 구독·교체·시세 집계·상태·제어 확인
 tests/test_dashlink.py   대시보드 쪽 소켓(SUB·REQ)으로 상태 발행과 명령 확인
-tests/test_settings.py   임시 폴더의 settings.toml·.env 로 두 파일의 위치와 읽기 확인
+tests/test_settings.py   임시 폴더의 settings.toml·.env 로 두 파일의 위치와 읽기, 고른 증권사 기록 확인
 tests/test_trade_glue.py 매매 코드를 MyDB·MyBrokers·설정에 잇는 부분 확인. 나머지 매매 테스트(test_day 등)는 MyTrader 에서 옮겼다
 docs/guide-c.md          C 구현 안내서(MyZeroMQ 저장소에서 복사. 원본은 그쪽 docs/protocol.md)
 ```
