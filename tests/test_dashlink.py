@@ -91,6 +91,7 @@ class DashlinkTest(unittest.IsolatedAsyncioTestCase):
         # 숫자 카드는 객체 하나, 시세 표는 구독 중인 종목마다 한 줄(구독 전에는 빈 목록)
         self.assertEqual(set(await self.data("summary")), {"구독 종목", "받은 시세", "잘못 온 시세", "교체 횟수"})
         self.assertEqual(await self.data("quotes"), [])
+        self.assertEqual(await self.data("fills"), [])  # 거래 내역 메뉴: 주문이 이 프로그램에 없어 늘 빈 목록
         self.p.held = ["000001"]
         self.p.got = {"000001": 2}
         self.p.last["000001", "trade"] = [2, {"code": "000001", "price": 70000, "volume": 3, "exchange_time": "090001"}]

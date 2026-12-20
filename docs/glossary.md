@@ -88,7 +88,7 @@
 | 시작·정지(`start`·`stop`) | 모듈 명령. 종목 교체를 다시 하게 / 멈추게 한다. 프로세스는 그대로다 | `dashlink.py`의 `COMMANDS` |
 | 상태값(모듈) | 모듈 규격의 상태. C의 `running`은 `running`, `paused`와 그 밖은 `idle`로 바꿔 보낸다 | `dashlink.py`의 `STATES` |
 | `metrics` | 상태에 실어 보내는 숫자 셋: 구독 종목, 받은 시세, 잘못 온 시세 | `dashlink.py`의 `status` |
-| 페이지 | 모듈이 `[[pages]]`로 등록한 화면. 여기서는 서브메뉴 "시세"(`/m/mydaytrader/quotes`) 하나 | |
+| 페이지 | 모듈이 `[[pages]]`로 등록한 화면. 서브메뉴 "시세"(`/m/mydaytrader/quotes`), "포지션"(`positions`), "거래 내역"(`history`, 탭 주문·체결·취소. 아직 늘 비어 있다) | |
 | 부품 | 페이지 안에 놓는 조각(`[[pages.parts]]`). `cards`(숫자 카드)·`table`(표)·`text`(안내 문구)를 쓴다 | |
 | 주제(`topic`, 부품) | 부품이 보여 줄 데이터의 이름(`summary`·`quotes`). `dashboard.toml`의 `topic`과 `data()`의 키가 같아야 한다. 다르면 "아직 받은 데이터가 없어요"만 나온다 | `dashlink.py`의 `data` |
 

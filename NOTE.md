@@ -1,5 +1,5 @@
 # 작업 노트
-마지막 업데이트: 2026-12-20 / 작업한 컴퓨터: lifeiseggs
+마지막 업데이트: 2026-12-21 / 작업한 컴퓨터: lifeiseggs
 
 ## 현재 목표
 - 게이트웨이에서 시세를 받는 소비자(C) 위에 데이트레이딩 로직을 올린다.
@@ -24,6 +24,8 @@
   DB 는 MyDB(`db.py`), 키움은 MyBrokers(`broker.py`). 테스트 183개 OK. 2~5단계는 실제 DB 로 확인(후보 37종목), 키움에 붙는 6단계와 `mytrader`는 돌려 보지 않았다.
 - 용어 정리 문서 `docs/glossary.md`(`develop`, 2026-12-19): 헷갈리기 쉬운 짝 표와 묶음 9개. `README.md` 문서 목록에 한 줄. 코드 변경 없음.
 - MyOrganizer "모듈별 증권사 고르기"에 붙임(`develop`, 2026-12-20): `dashboard.toml`의 `brokers = ["kiwoom"]`, `dashlink.py` `handle`의 `set_broker`, `settings.py`의 `save_broker`, `settings.toml`의 `[broker] name`. 테스트 185개 OK. 대시보드 화면에서는 눌러 보지 않았다.
+
+- MyOrganizer 메뉴 "포지션"·"거래 내역"(탭 주문·체결·취소)(`develop`, 사용자 요청, 2026-12-21): `dashboard.toml`, `dashlink.py`의 `data()`. **늘 빈 값**(카드·열 제목만). 채우려면 `data()`가 `mytrader`의 DB(`주문계좌상태`·`주문일지`·`주문체결`)를 읽거나 `mytrader`가 직접 발행한다(사용자 결정 대기). 칸은 MyScalpingTrader `enginelink.py`의 `order_rows`와 같게.
 
 ## 진행 중 (중간에 멈춘 곳)
 - 하다 만 코드는 없다. 증권사 고르기 작업은 `develop`에 커밋만 했다(`main` 머지·push 는 사용자가 요청하면 한다).
