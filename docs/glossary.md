@@ -30,10 +30,10 @@
 | MyGateway(게이트웨이) | 증권사 시세를 받아 나눠 주는 프로그램. MyZeroMQ 규격의 P다. 소비자가 여기에 종목을 구독한다 | 다른 저장소 |
 | MyOrganizer(대시보드) | 여러 프로그램의 상태를 한 화면에 모으는 프로그램. MyZeroMQ 규격의 D이기도 하다. 옛 이름은 MyDashboard·MyDashboard2 | 다른 저장소 |
 | MyZeroMQ | 여러 프로그램이 같이 쓰는 통신 규격이자 라이브러리. 이 저장소는 GitHub 태그 `v0.2.0`을 쓴다 | `pyproject.toml`, `docs/guide-c.md` |
-| MyBrokers | 증권사 접속 라이브러리. 여기서는 키움의 OAuth·TR·실시간 세션을 쓴다. 옆 폴더(`../MyBrokers`)를 editable 로 가리킨다 | `broker.py` |
-| MyDB | DB 접속 라이브러리. 옆 폴더(`../MyDB`)를 editable 로 가리킨다 | `db.py` |
+| MyBrokers | 증권사 접속 라이브러리. 여기서는 키움의 OAuth·TR·실시간 세션을 쓴다. GitHub 저장소의 `main` 브랜치를 받는다 | `broker.py` |
+| MyDB | DB 접속 라이브러리. GitHub 저장소의 `main` 브랜치를 받는다(그 저장소의 기본 브랜치는 `develop`이다) | `db.py` |
 | MyTrader | 매매 명령의 원본 저장소(`../MyTrader_devel`). 로직 설명 문서가 그쪽 `docs/`에 있다 | `NOTE.md` |
-| editable 의존성 | 패키지를 복사해 설치하지 않고 옆 폴더의 소스를 그대로 가리키는 방식. 그 폴더가 없으면 `uv sync`가 안 된다 | `pyproject.toml`의 `[tool.uv.sources]` |
+| git 의존성 | 패키지를 GitHub 저장소에서 받아 설치하는 방식. 받은 커밋은 `uv.lock`에 고정되고, 새 커밋은 `uv lock --upgrade-package <이름>`으로 받는다 | `pyproject.toml`의 `[tool.uv.sources]` |
 | `runtime/` | 로그 파일을 두는 폴더. Git 에 넣지 않는다 | `--log-dir` |
 | `.trading-state/` | 단계 명령의 결과 파일과 `mytrader`의 하루 상태를 두는 폴더. 실행한 폴더에 생긴다 | `stages.py` |
 

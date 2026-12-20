@@ -10,12 +10,13 @@ MyZeroMQ 통신 규격(버전 1)의 소비자(C)로 동작하는 프로그램. �
 
 ## 설치와 실행
 
-증권사 API 라이브러리 `MyBrokers`와 DB 라이브러리 `MyDB`를 옆 폴더에서 `uv add --editable ../MyBrokers`, `uv add --editable ../MyDB`로 추가했다
-(editable: 그 폴더의 코드를 복사하지 않고 바로 읽는 방식. 그 폴더의 코드를 고치면 다시 설치하지 않아도 반영된다).
-`uv sync` 전에 `../MyBrokers`, `../MyDB` 폴더가 이 폴더 옆에 있어야 한다.
+증권사 API 라이브러리 `MyBrokers`, DB 라이브러리 `MyDB`, 통신 라이브러리 `MyZeroMQ`는 GitHub 저장소에서 받는다(`pyproject.toml`의 `[tool.uv.sources]`).
+`MyBrokers`·`MyDB`는 `main` 브랜치, `MyZeroMQ`는 태그 `v0.2.0`이다. 받은 커밋은 `uv.lock`에 고정된다.
+`uv sync`에는 GitHub 의 `namacin` 저장소를 읽는 SSH 키가 필요하다. 옆 폴더(`../MyBrokers` 등)는 없어도 된다.
+라이브러리의 새 커밋을 받으려면 `uv lock --upgrade-package mybrokers`(또는 `mydb`)를 한 뒤 `uv sync`한다.
 
 ```sh
-uv sync                                               # ../MyBrokers, ../MyDB 폴더가 옆에 있어야 한다(editable 의존성)
+uv sync                                               # GitHub 에서 MyBrokers·MyDB·MyZeroMQ 를 받는다(SSH 키 필요)
 uv run mydaytrader                                    # 노드 id c.daytrader, 종목 5개 구독, 10초마다 하나 교체
 uv run mydaytrader --id c.day2 --count 7 --interval 5 # 하나 더 띄울 때는 id 를 다르게 준다
 uv run mydaytrader --codes 005930 000660 035420 005380 000270 051910   # 종목 묶음을 직접 준다(--count 보다 많아야 한다)

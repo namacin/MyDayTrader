@@ -1,5 +1,17 @@
 # 작업 상태
 
+## 2026-12-21 MyBrokers·MyDB 의존성을 옆 폴더(editable)에서 GitHub 저장소로 바꿈(`develop`)
+
+- 기준일: 2026-12-21.
+- 완료 범위: 사용자 요청. `pyproject.toml`의 `[tool.uv.sources]`에서 `mybrokers`·`mydb`를 `path = "../…", editable = true` 대신
+  `git = "ssh://git@github.com/namacin/<저장소>", branch = "main"`으로 바꾸고 `uv lock`·`uv sync`를 했다. 두 저장소에 태그가 없어 브랜치를 적었다.
+  MyDB 는 GitHub 기본 브랜치가 `develop`(15d062e)이라 `branch = "main"`이 없으면 다른 코드를 받는다. 사용자가 함께 준 `MyWebApp`은 이 프로젝트가 쓰지 않아 넣지 않았다.
+- 변경 파일: `pyproject.toml`, `uv.lock`, `README.md`, `docs/features.md`, `docs/glossary.md`, `NOTE.md`, 이 문서.
+- 프로그램 구조 또는 실행 흐름: 코드는 그대로다. 라이브러리가 `.venv/…/site-packages`에 복사돼 설치된다(옆 폴더를 고쳐도 반영되지 않는다).
+- 검증 결과: `uv.lock`이 MyBrokers 9437c09·MyDB c9b763f(각 저장소 `main` 최신, 옆 폴더 HEAD 와 같음)를 가리킴. `import mybrokers, mydb`가 `site-packages`에서 읽힘. 테스트 185개 OK.
+- 미완료 항목: `PROJECT-RULES.md` 1절의 "`../MyBrokers`·`../MyDB` 폴더가 옆에 있어야 한다"는 규칙 문서라 `main`에서 고친다.
+- 알려진 위험: 라이브러리를 고치고 GitHub 에 push 한 뒤 `uv lock --upgrade-package <이름>`을 해야 이 프로젝트에 반영된다. SSH 키가 없는 PC 에서는 `uv sync`가 안 된다.
+
 ## 2026-12-21 MyOrganizer "포지션"·"거래 내역" 메뉴(빈 카드)(`develop`)
 
 - 기준일: 2026-12-21.

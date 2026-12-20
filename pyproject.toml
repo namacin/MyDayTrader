@@ -38,6 +38,7 @@ requires = ["uv_build>=0.9.8,<0.10.0"]
 build-backend = "uv_build"
 
 [tool.uv.sources]
-mybrokers = { path = "../MyBrokers", editable = true }
+# 태그가 아직 없어 main 브랜치를 따른다(MyDB 는 GitHub 기본 브랜치가 develop 이라 꼭 적어야 한다). 정확한 커밋은 uv.lock 이 고정한다.
+mybrokers = { git = "ssh://git@github.com/namacin/MyBrokers", branch = "main" }
 myzeromq = { git = "ssh://git@github.com/namacin/MyZeroMQ", tag = "v0.2.0" }
-mydb = { path = "../MyDB", editable = true }
+mydb = { git = "ssh://git@github.com/namacin/MyDB", branch = "main" }

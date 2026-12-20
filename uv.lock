@@ -392,20 +392,12 @@ wheels = [
 [[package]]
 name = "mybrokers"
 version = "0.1.0"
-source = { editable = "../MyBrokers" }
+source = { git = "ssh://git@github.com/namacin/MyBrokers?branch=main#9437c099094c5eb8493fa518b257fdfca87a9954" }
 dependencies = [
     { name = "cryptography" },
     { name = "httpx" },
     { name = "pydantic" },
     { name = "websockets" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "cryptography", specifier = ">=51.0.1" },
-    { name = "httpx", specifier = ">=0.27,<1" },
-    { name = "pydantic", specifier = ">=2,<3" },
-    { name = "websockets", specifier = ">=15,<18" },
 ]
 
 [[package]]
@@ -427,8 +419,8 @@ dependencies = [
 requires-dist = [
     { name = "connectorx", specifier = ">=0.4.6,<0.5" },
     { name = "exchange-calendars", specifier = ">=4.13.3,<5" },
-    { name = "mybrokers", editable = "../MyBrokers" },
-    { name = "mydb", extras = ["mariadb"], editable = "../MyDB" },
+    { name = "mybrokers", git = "ssh://git@github.com/namacin/MyBrokers?branch=main" },
+    { name = "mydb", extras = ["mariadb"], git = "ssh://git@github.com/namacin/MyDB?branch=main" },
     { name = "myzeromq", git = "ssh://git@github.com/namacin/MyZeroMQ?tag=v0.2.0" },
     { name = "polars", specifier = ">=2.1.0,<3" },
     { name = "pyarrow", specifier = ">=26,<27" },
@@ -438,7 +430,7 @@ requires-dist = [
 [[package]]
 name = "mydb"
 version = "0.1.0"
-source = { editable = "../MyDB" }
+source = { git = "ssh://git@github.com/namacin/MyDB?branch=main#c9b763f360444b9c2ecc9e4ba7d5df42edbfad8d" }
 dependencies = [
     { name = "sqlmodel", extra = ["asyncio"] },
 ]
@@ -446,22 +438,6 @@ dependencies = [
 [package.optional-dependencies]
 mariadb = [
     { name = "asyncmy" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "aiosqlite", marker = "extra == 'sqlite'", specifier = ">=0.22.1" },
-    { name = "asyncmy", marker = "extra == 'mariadb'", specifier = ">=0.3.0" },
-    { name = "asyncpg", marker = "extra == 'postgresql'", specifier = ">=0.32.0" },
-    { name = "sqlmodel", extras = ["asyncio"], specifier = ">=0.0.51" },
-]
-provides-extras = ["mariadb", "postgresql", "sqlite"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "aiosqlite", specifier = ">=0.22.1" },
-    { name = "asyncmy", specifier = ">=0.3.0" },
-    { name = "asyncpg", specifier = ">=0.32.0" },
 ]
 
 [[package]]
