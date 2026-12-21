@@ -69,3 +69,18 @@ uv run mydaytrader
 ```powershell
 uv add <package>
 ```
+
+같은 `MyTraderProject` 폴더 안의 공용 라이브러리(`MyDB`, `MyWebApp`, `MyBrokers`, `MyZeroMQ` 등 GitHub `namacin` 계정의 저장소)는 GitHub 주소로 추가한다.
+옆 폴더 경로(`../MyDB`)나 `--editable`로 추가하지 않는다.
+
+```powershell
+uv add "git+ssh://git@github.com/namacin/MyDB" --branch main
+uv add "git+ssh://git@github.com/namacin/MyZeroMQ" --tag v0.2.0
+```
+
+공용 라이브러리 코드는 이 프로젝트에서 고치지 않는다.
+
+- `.venv` 안의 라이브러리 파일과 옆 폴더(`../MyDB` 등)의 파일 모두 이 프로젝트 작업 중에는 고치지 않는다. `.venv` 안을 고쳐도 다음 `uv sync`에서 덮어써진다.
+- 라이브러리를 고쳐야 하면 직접 고치지 말고 사용자에게 알린다. 수정은 그 라이브러리 저장소에서 따로 하고 GitHub에 push한다.
+- push된 수정을 이 프로젝트에 받으려면 `uv lock --upgrade-package <이름>` 뒤 `uv sync`를 실행하고 `uv.lock` 변경을 커밋한다. 태그로 고정한 라이브러리(`MyZeroMQ`)는 `pyproject.toml`의 `tag`를 새 태그로 바꾼다.
+- 추가한 뒤 `pyproject.toml`의 `[tool.uv.sources]`에 `git = "ssh://git@github.com/namacin/<이름>"`이 적혔는지 확인한다.

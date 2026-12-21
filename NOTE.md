@@ -5,6 +5,7 @@
 - 게이트웨이에서 시세를 받는 소비자(C) 위에 데이트레이딩 로직을 올린다.
 
 ## 완료한 것
+- 공용 라이브러리를 이 프로젝트에서 고치지 않는다는 규칙을 `PYTHON-RULES.md` 4절에 적음(2026-12-21, `main`, 사용자 요청).
 - 프로젝트 초기화(`uv init --package .`), 규칙 문서를 ScalpingTrader_devel 에서 가져옴.
 - 소비자 C 구현(`src/mydaytrader/consumer.py`), 테스트 5개 OK(`tests/test_consumer.py`), MyZeroMQ 샘플 P·D와 붙여 확인.
 - `uv add --editable ../MyBrokers`로 `mybrokers` 패키지를 쓸 수 있게 함(`import mybrokers` 확인). 아직 코드에서 쓰지는 않는다.
