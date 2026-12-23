@@ -1,5 +1,14 @@
 # 작업 상태
 
+## 2026-12-21 공용 라이브러리 수정 규칙 추가(`main`)
+
+- 완료 범위: 사용자 요청. 공용 라이브러리(`MyDB`·`MyWebApp`·`MyBrokers`·`MyZeroMQ`)는 GitHub 주소로 추가하고 이 프로젝트에서 고치지 않는다는 규칙을 적었다(MyBackend·MyCollector·MyScalpingTrader 와 같은 규칙). `PROJECT-RULES.md` 1절의 옛 "옆 폴더 editable" 설명도 고쳤다.
+- 변경 파일: `PYTHON-RULES.md`(4절), `PROJECT-RULES.md`(1절), `NOTE.md`, 이 문서.
+- 프로그램 구조 또는 실행 흐름: 변화 없음(문서만).
+- 검증 결과: 문서만 바뀌어 테스트는 돌리지 않았다.
+- 미완료 항목: 없음.
+- 알려진 위험: 규칙은 문서일 뿐 강제는 아니다. Claude 설정(`~/.claude/settings.json`)의 `Edit(**/.venv/**)` 금지 규칙은 Bash 명령으로 고치는 것까지는 막지 못한다.
+
 ## 2026-12-21 MyBrokers·MyDB 의존성을 옆 폴더(editable)에서 GitHub 저장소로 바꿈(`develop`)
 
 - 기준일: 2026-12-21.

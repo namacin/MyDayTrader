@@ -6,7 +6,7 @@ MyDayTrader 프로젝트에만 해당하는 기준이다. 범용 기준인 `CLAU
 
 - 원격 저장소는 `origin`(`git@github.com:namacin/MyDayTrader.git`)이다.
 - `.venv/`, `.env`·`.key_env`·`.sys_env`(비밀값), `graphify-out/`, `runtime/`(로그 파일), `.trading-state/`(단계 명령의 결과 파일)는 로컬 생성물이므로 Git에 포함하지 않는다(`.gitignore`).
-- `../MyBrokers`(키움 접속)와 `../MyDB`(데이터베이스 접속) 폴더가 옆에 있어야 `uv sync`가 된다(editable 의존성).
+- `MyBrokers`(키움 접속)와 `MyDB`(데이터베이스 접속)는 GitHub 주소로 받는다. 이 프로젝트에서 두 라이브러리 코드를 고치지 않는다(`PYTHON-RULES.md` 4절).
 - `strategy/`·`trading/`·`stages.py`·`backtest_cli.py`·`time_utils.py`·`strategy.toml`은 MyTrader(`../MyTrader_devel`)에서 옮긴 것이다. 그쪽에서 로직을 고치면 여기도 맞춘다.
 
 ## 2. 함께 갱신할 프로젝트 문서
