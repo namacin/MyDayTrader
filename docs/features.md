@@ -116,7 +116,7 @@ P가 밀어 주는 시세는 `re`가 없는 `data`다. `body.topic`은 `trade`(�
 
 서브메뉴 "포지션"(`/m/mydaytrader/positions`)과 "거래 내역"(`/m/mydaytrader/history`, 탭 주문·체결·취소)도 있다(2026-12-21, 사용자 요청).
 칸은 MyScalpingTrader 의 같은 이름 메뉴와 같다(8803 의 보유 포지션·미체결 주문·오늘 거래 내역 카드). 주제 `position_summary`·`positions`·`orders`·`order_log`·`fills`·`trades`·`cancels`.
-**지금은 늘 비어 있다**: 주문은 `mytrader`(`trading/app.py`)가 DB(`주문계좌상태`·`주문일지`·`주문체결`)에 쓰고, 대시보드가 띄우는 이 프로그램에는 없다. 화면에는 카드와 열 제목만 나온다(사용자 지시 "데이터가 없어도 카드는 그려줘").
+**지금은 늘 비어 있다**: 주문은 `mytrader`(`trading/app.py`)가 주문 DB(`mytrader_주문계좌상태`·`mytrader_주문일지`·`mytrader_주문체결`)에 쓰고, 대시보드가 띄우는 이 프로그램에는 없다. 화면에는 카드와 열 제목만 나온다(사용자 지시 "데이터가 없어도 카드는 그려줘").
 
 ## 4. 명령줄과 로그
 
@@ -153,7 +153,7 @@ P가 밀어 주는 시세는 `re`가 없는 `data`다. `body.topic`은 `trade`(�
 | `settings.toml`의 `[env_files]` 절 항목 | 담는 것 | 지금 값 = 줄이 없을 때의 기본 위치 |
 | --- | --- | --- |
 | `broker` | 증권사 키 | `../.key_env`(프로젝트 폴더의 한 단계 위. 여러 프로젝트가 같이 쓴다) |
-| `sys` | 데이터베이스(MariaDB) 접속 정보: `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | `.sys_env`(프로젝트 폴더. Git 에 넣지 않는다. 견본은 `.sys_env.example`) |
+| `sys` | 데이터베이스(MariaDB) 접속 정보: `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`(주문 DB), `DB_OHLCV_NAME`(시세 DB, 비우면 `DB_NAME`) | `.sys_env`(프로젝트 폴더. Git 에 넣지 않는다. 견본은 `.sys_env.example`) |
 
 두 항목에 똑같이 적용되는 규칙:
 
@@ -203,6 +203,7 @@ MyTrader 의 `stages.py`·`strategy/`·`backtest_cli.py`를 옮겼다. 계산 �
 | `backtest` | - | DB 일봉 | `runtime/backtest.csv` |
 
 - 옵션 `--only`·`--result`·`--start`·`--end`·`--df`는 MyTrader 와 같다.
+- 일봉·지수·종목마스터는 시세 DB(`DB_OHLCV_NAME`)에서, 주문 장부는 주문 DB(`DB_NAME`)에서 읽고 쓴다(`db.py`의 `database(ohlcv=True)`).
 - 1단계(수집)가 없다. DB 일봉을 읽는 2·4단계는 항상 일별주가정보·일별지수정보가 기준일(직전 거래일)까지 저장돼 있는지 확인하고, 모자라면 `앞 단계 자료 준비 안 됨`으로 멈춘다.
 - 6단계는 키움 토큰을 받기 전에 `mytrader`가 실행 중인지(DB 의 계좌 잠금) 확인한다. 실행 중이면 시작하지 않는다.
 
@@ -215,7 +216,7 @@ MyTrader 의 `trading/`(웹 대시보드 3개 파일 제외)을 옮겼다. 일�
 | 일정 | 08:01 장전 준비(2~6단계) → 09:00 실시간 구독 → 09:05 신규 매수 → 15:00 매수 마감·보유 전량 청산 → 15:30 계좌·장부 대조 후 종료 |
 | 시세·주문 통보 | MyBrokers 의 키움 실시간 세션(`RealtimeSession`)으로 직접 받는다. 게이트웨이(소비자 C)의 시세는 쓰지 않는다 |
 | 주문 | MyBrokers 의 키움 TR(kt10000 매수·kt10001 매도·kt10003 취소, 시장가). 보내기 직전에 주문 가능 시간을 다시 본다(`broker.TradingRest`) |
-| 주문 장부 | DB 의 `주문계좌상태`·`주문일지`·`주문체결`에 저장(MyDB 전용 연결). 실행 내내 계좌 잠금 `mytrader-<계좌>`를 쥔다(MyTrader 와 같은 이름이라 둘을 같은 계좌로 함께 못 돌린다) |
+| 주문 장부 | 주문 DB(`DB_NAME`)의 `mytrader_주문계좌상태`·`mytrader_주문일지`·`mytrader_주문체결`에 저장(MyDB 전용 연결). 실행 내내 계좌 잠금 `mytrader-<계좌>`를 쥔다(MyTrader 와 같은 이름이라 둘을 같은 계좌로 함께 못 돌린다) |
 | 환경 | 기본 모의투자. 실전은 키 파일의 `KIWOOM_ENVIRONMENT=real`과 `--confirm-real`이 둘 다 필요하다 |
 | 휴장일 | 시작하지 않고 끝난다 |
 | 알림 | 키 파일에 `TELEGRAM_BOT_TOKEN`·`TELEGRAM_CHAT_ID`가 있으면 주문·체결을 텔레그램으로 보낸다 |

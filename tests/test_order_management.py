@@ -89,7 +89,7 @@ class OrderLedgerTestCase(LedgerTestCase):
         return normalize(manager._state())
 
     def stored_state(self):
-        row = self.db.execute('SELECT 장부버전, 저장내용 FROM 주문계좌상태').fetchone()
+        row = self.db.execute('SELECT 장부버전, 저장내용 FROM mytrader_주문계좌상태').fetchone()
         return row[0], normalize(json.loads(row[1]))
 
 
@@ -162,11 +162,11 @@ class OrderFlowSnapshotTests(OrderLedgerTestCase):
                               'early': [], 'suspended': False}}})
         self.assertEqual(self.journal_kinds(), ['startup', 'resume', 'order_requested', 'order_response',
                                                 'execution', 'execution', 'closed'])
-        self.assertEqual(self.db.execute('SELECT 체결식별자 FROM 주문체결 ORDER BY 체결식별자').fetchall(),
+        self.assertEqual(self.db.execute('SELECT 체결식별자 FROM mytrader_주문체결 ORDER BY 체결식별자').fetchall(),
                          [('e1',), ('e2',)])
         # 체결 행에도 주문 요청 때의 판단 근거(decision)가 함께 저장된다.
         stored = json.loads(self.db.execute(
-            "SELECT 저장내용 FROM 주문체결 WHERE 체결식별자='e1'").fetchone()[0])
+            "SELECT 저장내용 FROM mytrader_주문체결 WHERE 체결식별자='e1'").fetchone()[0])
         self.assertEqual((stored['execution'][0], stored['decision']), ('e1', {'why': 'test'}))
         self.assertEqual(self.stored_state(), (7, self.state(manager)))  # 저장 7번 = 장부버전 7
 
@@ -182,7 +182,7 @@ class OrderFlowSnapshotTests(OrderLedgerTestCase):
         await manager.clear_order(CODE)
         self.assertEqual(manager.realized_today(), (D('2510.55'), 1, 0))  # 종료 이력으로 옮겨도 한 번만 센다
         journal = {kind: json.loads(body) for kind, body in self.db.execute(
-            "SELECT 사건종류, 저장내용 FROM 주문일지 WHERE 주문요청식별자='req1'").fetchall()}
+            "SELECT 사건종류, 저장내용 FROM mytrader_주문일지 WHERE 주문요청식별자='req1'").fetchall()}
         closed = journal['closed']
         # 전량 매도 뒤 Stock 평균단가는 0이지만 meta에 남긴 주문 직전 값(70000)으로 손익을 계산할 수 있다.
         self.assertEqual(manager.stocks[CODE].stock.average_price, 0)
@@ -192,7 +192,7 @@ class OrderFlowSnapshotTests(OrderLedgerTestCase):
         self.assertEqual({(body['code'], body['side']) for body in journal.values()}, {(CODE, 'sell')})
         # 추정 비용: 매도 213,000 × (0.015% + 0.20%) + 매수 원가 210,000 × 0.015% = 457.95 + 31.5
         self.assertEqual(D(closed['costs']), D('489.45'))
-        execution = json.loads(self.db.execute("SELECT 저장내용 FROM 주문체결").fetchone()[0])
+        execution = json.loads(self.db.execute("SELECT 저장내용 FROM mytrader_주문체결").fetchone()[0])
         self.assertEqual((execution['code'], execution['side']), (CODE, 'sell'))
         self.assertIsInstance(execution['recorded_at'], float)
 
@@ -213,7 +213,7 @@ class OrderFlowSnapshotTests(OrderLedgerTestCase):
         await manager.reconcile_order(CODE, snapshot=snapshot, charges=D('31.5'))  # 같은 누적값: 추가 차감 없음
         self.assertEqual(self.state(manager)['cash'], str(D(1_000_000) - D(210200) - D('31.5')))
         body = json.loads(self.db.execute(
-            "SELECT 저장내용 FROM 주문일지 WHERE 사건종류='reconciliation' ORDER BY rowid DESC").fetchone()[0])
+            "SELECT 저장내용 FROM mytrader_주문일지 WHERE 사건종류='reconciliation' ORDER BY rowid DESC").fetchone()[0])
         self.assertEqual(body['charges'], '31.5')
         self.assertFalse(manager.halted)
 
@@ -233,7 +233,7 @@ class OrderFlowSnapshotTests(OrderLedgerTestCase):
         await manager.on_execution(CODE, execution_id='x1', quantity=2, price=D(70100),
                                    cumulative_quantity=3)
         rows = {key: json.loads(body) for key, body in self.db.execute(
-            'SELECT 체결식별자, 저장내용 FROM 주문체결').fetchall()}
+            'SELECT 체결식별자, 저장내용 FROM mytrader_주문체결').fetchall()}
         self.assertEqual(sorted(rows), ['rest-x1', 'x0', 'x1'])
         self.assertIsInstance(rows['rest-x1'].pop('recorded_at'), float)
         self.assertEqual(rows['rest-x1'], {'execution': ['rest-x1', 2, '70100', None],

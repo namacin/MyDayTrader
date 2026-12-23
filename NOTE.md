@@ -1,5 +1,5 @@
 # 작업 노트
-마지막 업데이트: 2026-12-21 / 작업한 컴퓨터: lifeiseggs
+마지막 업데이트: 2026-12-23 / 작업한 컴퓨터: lifeiseggs
 
 ## 현재 목표
 - 게이트웨이에서 시세를 받는 소비자(C) 위에 데이트레이딩 로직을 올린다.
@@ -26,15 +26,18 @@
 - 용어 정리 문서 `docs/glossary.md`(`develop`, 2026-12-19): 헷갈리기 쉬운 짝 표와 묶음 9개. `README.md` 문서 목록에 한 줄. 코드 변경 없음.
 - MyOrganizer "모듈별 증권사 고르기"에 붙임(`develop`, 2026-12-20): `dashboard.toml`의 `brokers = ["kiwoom"]`, `dashlink.py` `handle`의 `set_broker`, `settings.py`의 `save_broker`, `settings.toml`의 `[broker] name`. 테스트 185개 OK. 대시보드 화면에서는 눌러 보지 않았다.
 
-- MyOrganizer 메뉴 "포지션"·"거래 내역"(탭 주문·체결·취소)(`develop`, 사용자 요청, 2026-12-21): `dashboard.toml`, `dashlink.py`의 `data()`. **늘 빈 값**(카드·열 제목만). 채우려면 `data()`가 `mytrader`의 DB(`주문계좌상태`·`주문일지`·`주문체결`)를 읽거나 `mytrader`가 직접 발행한다(사용자 결정 대기). 칸은 MyScalpingTrader `enginelink.py`의 `order_rows`와 같게.
+- MyOrganizer 메뉴 "포지션"·"거래 내역"(탭 주문·체결·취소)(`develop`, 사용자 요청, 2026-12-21): `dashboard.toml`, `dashlink.py`의 `data()`. **늘 빈 값**(카드·열 제목만). 채우려면 `data()`가 `mytrader`의 주문 DB(`mytrader_주문계좌상태`·`mytrader_주문일지`·`mytrader_주문체결`)를 읽거나 `mytrader`가 직접 발행한다(사용자 결정 대기). 칸은 MyScalpingTrader `enginelink.py`의 `order_rows`와 같게.
 
 - `mybrokers`·`mydb` 의존성을 옆 폴더(editable)에서 GitHub 저장소(`main` 브랜치)로 바꿈(`develop`, 사용자 요청, 2026-12-21). 테스트 185개 OK.
 
+- 시세 DB·주문 DB 분리(`develop`, 사용자 요청, 2026-12-23): `uv run mytrader`의 `DbError 1146` 해결. `.sys_env`의 `DB_OHLCV_NAME`(시세, `collectorapp`)과 `DB_NAME`(주문, `trader_test_db`),
+  `db.py`의 `database(ohlcv=True)`, 주문 장부 테이블 이름에 `mytrader_` 접두사(MyTrader 와 같다). 테스트 185개 OK, `uv run stock` 실제 DB 로 OK(후보 40종목).
+
 ## 진행 중 (중간에 멈춘 곳)
-- 하다 만 코드는 없다. 증권사 고르기 작업은 `develop`에 커밋만 했다(`main` 머지·push 는 사용자가 요청하면 한다).
+- 하다 만 코드는 없다. DB 분리 작업은 `develop`에 커밋만 했다(`main` 머지·push 는 사용자가 요청하면 한다).
 
 ## 다음에 할 일 (우선순위 순)
-- (매매) 이 폴더에 `.sys_env`를 만든다(`../MyTrader_devel/.sys_env`와 같은 DB 값). 그다음 `uv run account`(키움 토큰을 새로 받는다. 같은 앱키를 쓰는 프로그램이 떠 있지 않을 때)로 6단계를 확인한다.
+- (매매) `uv run mytrader`를 다시 돌려 1146 이 없어졌는지 본다. `uv run account`(키움 토큰을 새로 받는다. 같은 앱키를 쓰는 프로그램이 떠 있지 않을 때)로 6단계를 확인한다.
 - (매매) 거래일 아침에 모의투자로 `uv run mytrader`를 돌려 `runtime/mytrader/<날짜>-mock.log`를 본다. 실시간 접속이 안 되면 `trading/day.py` `start_session`의 `RealtimeSession`에 `url="wss://mockapi.kiwoom.com:10000/api/websocket"`을 준다.
 - (대시보드) `mydaytrader`를 껐다 켠 뒤(새 코드) 대시보드 설정 화면(`/settings`)의 "증권사" 구역에서 키움을 고른다. "키움을 골랐어요"가 나오고 다른 모듈에서 키움이 "데이트레이딩 사용 중"으로 막히는지 본다.
 - (매매) 소비자(C)가 받는 게이트웨이 시세와 `mytrader`를 이을지 정한다. 지금 `mytrader`는 키움 실시간을 직접 받는다(게이트웨이는 주문 통보를 주지 않는다).
@@ -82,4 +85,6 @@
 - `mybrokers`·`mydb`는 GitHub 저장소의 `main` 브랜치를 받는다(`pyproject.toml`의 `[tool.uv.sources]`, 2026-12-21 전에는 옆 폴더 editable).
   옆 폴더(`../MyBrokers`·`../MyDB`)를 고쳐도 여기 반영되지 않는다. GitHub 에 push 한 뒤 `uv lock --upgrade-package mybrokers`(또는 `mydb`)와 `uv sync`를 한다.
   MyDB 의 GitHub 기본 브랜치는 `develop`이라 `branch = "main"`을 지우면 다른 코드를 받는다.
+- DB 는 둘이다: 시세 DB(`DB_OHLCV_NAME`=`collectorapp`, 수집 프로그램이 쓴다)와 주문 DB(`DB_NAME`=`trader_test_db`, 주문 장부). 시세를 읽는 코드는 `database(ohlcv=True)`를 쓴다.
+  주문 장부가 MyTrader 와 같은 `trader_test_db`의 `mytrader_` 테이블이다. MyTrader 에서 테이블·DB 이름을 바꾸면 여기도 맞춘다.
 - `PYTHON-RULES.md`의 도구 표(MariaDB·httpx·polars)와 PowerShell 명령은 참고 프로젝트 것 그대로다.

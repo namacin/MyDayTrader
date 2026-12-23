@@ -36,7 +36,7 @@ class Settings:
     broker_env_file: Path                                       # 증권사 키를 읽은(또는 읽으려 한) .env 의 경로
     env: dict[str, str] = field(repr=False)              # 그 .env + 운영체제 환경변수(환경변수가 이긴다)
     sys_env_file: Path                                    # 데이터베이스 접속 정보를 읽은(또는 읽으려 한) .env 의 경로
-    database: dict | None = field(repr=False)            # host·port·user·password·name. DB_ 값이 하나도 없으면 None
+    database: dict | None = field(repr=False)            # host·port·user·password·name·ohlcv_name. DB_ 값이 하나도 없으면 None
 
 
 def env_path(file: Path, section: dict, key: str, default: str) -> Path:
@@ -72,7 +72,8 @@ def load(file: Path = Path("settings.toml")) -> Settings:
 
 
 def database(file: Path, env: dict[str, str]) -> dict | None:
-    """env(.env 파일 file + 환경변수)의 DB_HOST·DB_PORT·DB_USER·DB_PASSWORD·DB_NAME. 반환: host·port·user·password·name.
+    """env(.env 파일 file + 환경변수)의 DB_HOST·DB_PORT·DB_USER·DB_PASSWORD·DB_NAME·DB_OHLCV_NAME.
+    반환: host·port·user·password·name·ohlcv_name. ohlcv_name(시세 DB 이름)이 비어 있으면 name 과 같다.
 
     다섯 개가 하나도 없으면 None(데이터베이스 설정 없음). DB_PORT 가 없으면 3306(MariaDB 기본), 1~65535 정수가 아니면 ValueError.
     빈 값은 여기서 막지 않는다: 아직 접속하는 코드가 없어, 무엇이 꼭 있어야 하는지는 접속하는 쪽이 정한다.
@@ -86,6 +87,8 @@ def database(file: Path, env: dict[str, str]) -> dict | None:
         values["port"] = 0
     if not 1 <= values["port"] <= 65535:
         raise ValueError(f"{file} 의 DB_PORT 는 1~65535 정수여야 한다")
+    # 시세(수집 프로그램이 쓰는 일봉·지수·종목마스터)는 다른 DB 에 있을 수 있다(MyTrader 의 DB_OHLCV_NAME 과 같다).
+    values["ohlcv_name"] = env.get("DB_OHLCV_NAME") or values["name"]
     return values
 
 

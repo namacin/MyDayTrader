@@ -40,7 +40,12 @@ class LoadEnvTest(unittest.TestCase):
         self.assertIsNone(load(self.file).database)  # 증권사 키 파일에 적힌 DB_ 값은 읽지 않는다
         (self.dir / ".sys_env").write_text("DB_HOST=db.test\nDB_USER=me\nDB_PASSWORD=s3cret\nDB_NAME=trade\n", encoding="utf-8")
         conf = load(self.file)
-        self.assertEqual(conf.database, {"host": "db.test", "port": 3306, "user": "me", "password": "s3cret", "name": "trade"})  # port 기본 3306
+        self.assertEqual(conf.database, {"host": "db.test", "port": 3306, "user": "me", "password": "s3cret", "name": "trade",
+                                         "ohlcv_name": "trade"})  # port 기본 3306, 시세 DB 이름이 없으면 주문 DB 와 같다
+        (self.dir / ".sys_env").write_text("DB_HOST=db.test\nDB_NAME=trade\nDB_OHLCV_NAME=prices\n", encoding="utf-8")
+        self.assertEqual(load(self.file).database["ohlcv_name"], "prices")  # 시세 DB 를 따로 적으면 그 이름
+        (self.dir / ".sys_env").write_text("DB_HOST=db.test\nDB_USER=me\nDB_PASSWORD=s3cret\nDB_NAME=trade\n", encoding="utf-8")
+        conf = load(self.file)
         self.assertNotEqual(conf.env.get("DB_HOST"), "db.test")  # 증권사 키 쪽에 섞이지 않는다
         self.assertNotIn("s3cret", repr(conf))  # 출력해도 비밀번호가 찍히지 않는다
         (self.dir / "db.env").write_text("DB_HOST=other.test\nDB_PORT=3307\n", encoding="utf-8")

@@ -30,7 +30,7 @@ def data(node) -> dict:
         # table 부품: 객체의 목록. 첫 열(종목)이 줄의 이름이다
         "quotes": node.quotes(),
         # "포지션"·"거래 내역" 메뉴. 칸 이름은 MyScalpingTrader 의 enginelink.py 와 같다.
-        # shortcut: 주문은 따로 도는 mytrader 가 DB(주문계좌상태·주문일지·주문체결)에 써서 이 프로그램에는 없다. 늘 빈 값이라
+        # shortcut: 주문은 따로 도는 mytrader 가 DB(mytrader_주문계좌상태·mytrader_주문일지·mytrader_주문체결)에 써서 이 프로그램에는 없다. 늘 빈 값이라
         # 화면에 카드와 열 제목만 나온다(사용자 지시). 채우려면 여기서 그 DB 를 읽거나 mytrader 가 직접 발행한다
         "position_summary": {"보유 종목": 0, "평가 손익": 0, "실현 손익": 0},
         "positions": [], "orders": [], "order_log": [], "fills": [], "trades": [], "cancels": [],

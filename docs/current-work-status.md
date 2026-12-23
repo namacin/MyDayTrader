@@ -1,5 +1,22 @@
 # 작업 상태
 
+## 2026-12-23 시세 DB·주문 DB 분리, 주문 장부 테이블에 `mytrader_` 접두사(`develop`)
+
+- 기준일: 2026-12-23.
+- 완료 범위: 사용자 요청("collector 과정은 collectorapp 디비를 쓰고 그외에는 trader_test_db"). `uv run mytrader`가 `DbError 1146`(테이블 없음)으로 멈추던 것을 고쳤다.
+  원인: 접속하던 `collectorapp`에 주문 장부 테이블이 없었다. 또 MyTrader 가 2026-12-21(`5c618fa`)에 주문 테이블 이름에 `mytrader_`를 붙이고 주문 DB 를 `trader_test_db`로 옮긴 것이 이 프로젝트에 들어오지 않았다.
+  - MyTrader 와 같은 방식으로 `.sys_env`의 `DB_OHLCV_NAME`(시세 DB)을 새로 읽는다. 비우면 `DB_NAME`과 같다(예전처럼 DB 하나).
+  - 시세(일봉·지수·종목마스터)를 읽는 곳(`stages.py` 2~5단계, `backtest_cli.py`, `trading/app.py`의 `uri`)은 `database(ohlcv=True)`, 주문 장부와 `require_mytrader_stopped`는 `database()`(`DB_NAME`).
+  - 주문 장부 테이블 이름: `주문계좌상태`·`주문일지`·`주문체결` → `mytrader_주문계좌상태`·`mytrader_주문일지`·`mytrader_주문체결`(MyTrader 와 같다).
+  - 이 폴더의 `.sys_env`(Git 밖): `DB_NAME=trader_test_db`, `DB_OHLCV_NAME=collectorapp`. 서버·계정·비밀번호는 MyTrader 의 `.sys_env`와 같다는 것을 확인했다.
+- 변경 파일: `src/mydaytrader/settings.py`(`database`가 `ohlcv_name`도 돌려줌), `db.py`(`database(ohlcv=)`, 테이블 이름), `trading/order_store.py`, `trading/app.py`, `stages.py`, `backtest_cli.py`, `dashlink.py`(주석),
+  `tests/test_settings.py`·`test_critical_fixes.py`·`test_order_management.py`·`test_day.py`, `.sys_env.example`, `settings.toml`(주석), `README.md`, `docs/features.md`, `docs/glossary.md`, `NOTE.md`, 이 문서.
+- 프로그램 구조 또는 실행 흐름: `mytrader`는 주문 DB 연결 풀 하나로 장부·잠금을 쓰고, 시세는 시세 DB URI 로 polars 가 읽는다. 같은 서버·계정이라 연결 수는 그대로다.
+- 검증 결과: 테스트 185개 OK(`uv run python -m unittest discover -s tests`). 실제 DB: 주문 DB 에 `mytrader_` 테이블 3개, 시세 DB 에 시세 테이블 4개가 보임,
+  `require_mytrader_stopped()` 통과. `uv run stock`(2~5단계)이 시세 DB 로 끝까지 돌아 후보 40종목을 저장했다.
+- 미완료 항목: `uv run mytrader`와 `uv run account`(키움에 붙는다)는 돌려 보지 않았다. 1146 이 없어졌는지는 사용자가 다시 실행해 본다.
+- 알려진 위험: 이제 MyTrader 와 같은 주문 장부(`trader_test_db`의 `mytrader_주문계좌상태`)를 쓴다. 같은 계좌로 두 프로그램을 함께 돌릴 수 없고(계좌 잠금), 번갈아 돌리면 같은 장부를 이어 쓴다.
+
 ## 2026-12-21 공용 라이브러리 수정 규칙 추가(`main`)
 
 - 완료 범위: 사용자 요청. 공용 라이브러리(`MyDB`·`MyWebApp`·`MyBrokers`·`MyZeroMQ`)는 GitHub 주소로 추가하고 이 프로젝트에서 고치지 않는다는 규칙을 적었다(MyBackend·MyCollector·MyScalpingTrader 와 같은 규칙). `PROJECT-RULES.md` 1절의 옛 "옆 폴더 editable" 설명도 고쳤다.
