@@ -605,7 +605,7 @@ class CloseReportTests(SessionCase):
                                          "ledger": ["005930"], "external_cancels": ["0000098"]})
         # 미청산이어도 그날 자산 기록(day_closed)은 남는다(대시보드 일별계좌_보기).
         body = json.loads(self.db.execute(
-            "SELECT 저장내용 FROM 주문일지 WHERE 사건종류='day_closed'").fetchone()[0])
+            "SELECT 저장내용 FROM mytrader_주문일지 WHERE 사건종류='day_closed'").fetchone()[0])
         body.pop("recorded_at")
         self.assertEqual(body, {"trade_date": DAY.isoformat(), "verified": False, "cash": "0",
                                 "equity": "0", "ledger_cash": "1000000",

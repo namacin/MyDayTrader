@@ -215,7 +215,7 @@ def main(argv: list[str] | None = None):
         stop_ratio = STRATEGY_SETTINGS["exit"]["stop_loss_ratio"]
         days = max(600, MarketTrendConfig().warmup_days(), selection_warmup_days())  # load_market과 같은 준비 기간
         log("DB에서 종목 일봉·지수·종목마스터 읽는 중...")
-        prices, index, master = asyncio.run(load_bars(args.start, days, database().uri()))
+        prices, index, master = asyncio.run(load_bars(args.start, days, database(ohlcv=True).uri()))
         log(f"DB 읽기 완료: 종목 일봉 {prices.height:,}행, 지수 {index.height:,}행, 종목마스터 {master.height:,}행")
         if master.is_empty():
             # 종목마스터가 없으면 normal_stocks가 전 종목을 빼서 모든 날 후보가 0개로 나온다. 조용히 0건을 내지 않는다.

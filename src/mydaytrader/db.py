@@ -1,7 +1,10 @@
 """데이터베이스(MariaDB) 접속: MyDB 라이브러리의 Database 를 만들고, 매매 코드가 같이 쓰는 조회를 둔다.
 
-접속 정보는 settings.toml 의 [env_files] sys 가 가리키는 파일(기본 .sys_env)의 DB_HOST·DB_PORT·DB_USER·DB_PASSWORD·DB_NAME 이다.
-테이블(일별주가정보·일별지수정보·종목마스터·주문계좌상태·주문일지·주문체결)은 MyTrader 의 sql/mytrader.sql 과 같은 것을 쓴다.
+접속 정보는 settings.toml 의 [env_files] sys 가 가리키는 파일(기본 .sys_env)의 DB_HOST·DB_PORT·DB_USER·DB_PASSWORD·DB_NAME·DB_OHLCV_NAME 이다.
+DB 는 두 개로 나눠 쓴다(MyTrader 와 같다).
+- 시세 DB(DB_OHLCV_NAME, 예 collectorapp): 수집 프로그램이 쓰는 일별주가정보·일별지수정보·종목마스터·수정주가이벤트. database(ohlcv=True)
+- 주문 DB(DB_NAME, 예 trader_test_db): 주문 장부 mytrader_주문계좌상태·mytrader_주문일지·mytrader_주문체결. database()
+테이블 정의는 MyTrader 의 sql/mytrader.sql 에 있다.
 """
 
 from datetime import date
@@ -13,8 +16,10 @@ from .settings import SETTINGS_PATH, load
 __all__ = ["DbError", "database", "db_error_summary", "latest_saved_date", "require_mytrader_stopped"]
 
 
-def database() -> Database:
+def database(*, ohlcv: bool = False) -> Database:
     """설정 파일대로 Database(연결 풀)를 만든다. 이때는 접속하지 않는다. 다 쓰면 `await db.close()`.
+
+    ohlcv=True 면 시세 DB(DB_OHLCV_NAME, 없으면 DB_NAME), 아니면 주문 DB(DB_NAME)에 붙는다. 서버·계정은 같다.
 
     DB_ 값이 하나도 없으면 ValueError. 빠진 값(host·user·name)은 MyDB 가 ConfigError(ValueError 의 한 종류가 아니다)로 알린다.
     """
@@ -23,7 +28,7 @@ def database() -> Database:
         raise ValueError(f"데이터베이스 접속 정보가 없습니다. {conf.sys_env_file} 에 DB_HOST 등을 적으세요(견본: .sys_env.example)")
     d = conf.database
     return Database(DbConfig("mariadb", host=d["host"], port=d["port"], user=d["user"],
-                             password=d["password"], database=d["name"]))
+                             password=d["password"], database=d["ohlcv_name" if ohlcv else "name"]))
 
 
 def db_error_summary(error: BaseException) -> str:
@@ -59,7 +64,7 @@ async def require_mytrader_stopped() -> None:
     DB 에 접속하지 못하면 그 오류가 그대로 올라가 명령이 시작되지 않는다(확인 못 한 채 발급하지 않는다).
     """
     async with database() as db:
-        for (account,) in await db.fetch_all("SELECT `계좌식별자` FROM `주문계좌상태`"):
+        for (account,) in await db.fetch_all("SELECT `계좌식별자` FROM `mytrader_주문계좌상태`"):
             if await db.is_locked("mytrader-" + account):
                 raise RuntimeError("자동매매 프로그램(mytrader)이 실행 중입니다. 키움 토큰을 새로 받으면 "
                                    "실행 중인 mytrader의 토큰이 끊길 수 있어 시작하지 않습니다. 종료 후 다시 실행하세요")

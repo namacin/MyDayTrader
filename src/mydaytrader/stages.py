@@ -187,7 +187,7 @@ async def run_until(last: str, today: date | None = None, only: bool = False, br
             broker = TradingAccount(rest, os.environ.get(credential_prefix(environment) + "ACCOUNT_NUMBER") or None)
         db = None
         if "calc-indicator" in steps or "select" in steps or "stock" in steps:
-            db = await stack.enter_async_context(database())
+            db = await stack.enter_async_context(database(ohlcv=True))  # 시세 DB만 읽는다
 
         if last in ("calc-indicator", "select") or "calc-indicator" in steps:
             log("일봉·지수 저장 상태 확인 중...")

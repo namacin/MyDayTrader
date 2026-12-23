@@ -309,7 +309,7 @@ async def execute(args):
         while (remaining := (starts - datetime.now(KST)).total_seconds()) > 0:
             await asyncio.sleep(min(60, remaining))
     async with database() as db, connect(args.environment) as (oauth, rest):
-        uri = db.uri()
+        uri = database(ohlcv=True).uri()  # 일봉·종목마스터는 시세 DB 에서 읽는다(uri 만 만들고 접속하지 않는다). 주문 장부는 db
         rest.trading_date = args.day
         broker = TradingAccount(rest, args.account)
         await broker.identify()

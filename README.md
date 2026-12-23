@@ -61,7 +61,8 @@ MyZeroMQ 의 D 연결(`d.ipc`)과는 별개의 통로다. 대시보드에는 모
 ## 매매 명령
 
 MyTrader 의 `mytrader`에서 수집(`collect`)·실시간 확인(`realtime`)·웹 대시보드(`dashboard`)·수정주가 재계산(`rebuild-adjustments`)을 빼고 옮겼다.
-DB 는 MyDB, 키움 접속(TR·실시간)은 MyBrokers 를 쓴다. 일봉·지수·종목마스터는 수집 프로그램이 같은 DB 에 미리 저장해 둬야 한다.
+DB 는 MyDB, 키움 접속(TR·실시간)은 MyBrokers 를 쓴다. DB 는 둘로 나눠 쓴다(MyTrader 와 같다): 일봉·지수·종목마스터는 수집 프로그램(collector)이 시세 DB(`.sys_env`의 `DB_OHLCV_NAME`, 예 `collectorapp`)에 미리 저장해 둬야 하고,
+주문 장부(`mytrader_주문계좌상태` 등)는 주문 DB(`DB_NAME`, 예 `trader_test_db`)에 쓴다.
 
 | 명령 | 하는 일 |
 | --- | --- |

@@ -22,10 +22,10 @@ from mydaytrader.trading.account import TradingAccount
 
 # MyTrader 의 sql/mytrader.sql의 주문 장부 3개 테이블에서 SQLite가 이해하는 부분만 옮겼다.
 LEDGER_DDL = """
-CREATE TABLE 주문계좌상태 (계좌식별자 TEXT PRIMARY KEY, 장부버전 INTEGER NOT NULL, 저장내용 TEXT NOT NULL);
-CREATE TABLE 주문일지 (사건식별자 TEXT PRIMARY KEY, 계좌식별자 TEXT NOT NULL, 주문요청식별자 TEXT NOT NULL,
+CREATE TABLE mytrader_주문계좌상태 (계좌식별자 TEXT PRIMARY KEY, 장부버전 INTEGER NOT NULL, 저장내용 TEXT NOT NULL);
+CREATE TABLE mytrader_주문일지 (사건식별자 TEXT PRIMARY KEY, 계좌식별자 TEXT NOT NULL, 주문요청식별자 TEXT NOT NULL,
                      사건종류 TEXT NOT NULL, 저장내용 TEXT NOT NULL);
-CREATE TABLE 주문체결 (계좌식별자 TEXT NOT NULL, 주문요청식별자 TEXT NOT NULL, 체결식별자 TEXT NOT NULL,
+CREATE TABLE mytrader_주문체결 (계좌식별자 TEXT NOT NULL, 주문요청식별자 TEXT NOT NULL, 체결식별자 TEXT NOT NULL,
                      저장내용 TEXT NOT NULL, PRIMARY KEY (계좌식별자, 주문요청식별자, 체결식별자));
 """
 
@@ -76,7 +76,7 @@ class SqliteConnection:
 
     async def insert(self, table, rows):
         for row in rows:
-            if table == '주문일지' and self.fail_kind == row['사건종류']:
+            if table == 'mytrader_주문일지' and self.fail_kind == row['사건종류']:
                 raise OSError('injected journal failure')
             self._run(f"INSERT INTO {table} ({', '.join(row)}) VALUES ({', '.join(':' + k for k in row)})", row)
 
@@ -240,7 +240,7 @@ class LedgerTestCase(unittest.IsolatedAsyncioTestCase):
         return manager
 
     def journal_kinds(self):
-        return [row[0] for row in self.db.execute('SELECT 사건종류 FROM 주문일지')]
+        return [row[0] for row in self.db.execute('SELECT 사건종류 FROM mytrader_주문일지')]
 
 
 class ResumeAverageTests(LedgerTestCase):
@@ -324,14 +324,14 @@ class StorageRecoveryTests(LedgerTestCase):
         before = self.store.version
         self.assertTrue(await self.manager.recover_storage())
         self.assertEqual(self.store.version, before + 2)  # 반영된 커밋 + 복구 기록
-        stored = self.db.execute('SELECT 장부버전 FROM 주문계좌상태').fetchone()[0]
+        stored = self.db.execute('SELECT 장부버전 FROM mytrader_주문계좌상태').fetchone()[0]
         self.assertEqual(stored, self.store.version)
 
     async def test_refuses_to_overwrite_ledger_changed_by_other_process(self):
         self.connection.fail_kind = 'order_requested'
         with self.assertRaises(OSError):
             await self.sell('s1')
-        self.db.execute('UPDATE 주문계좌상태 SET 장부버전=장부버전+5')
+        self.db.execute('UPDATE mytrader_주문계좌상태 SET 장부버전=장부버전+5')
         with self.assertRaisesRegex(RuntimeError, '다른 주문 관리자'):
             await self.manager.recover_storage()
         self.assertTrue(self.manager.storage_failed)

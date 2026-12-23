@@ -37,7 +37,7 @@ class OrderStore:
             await old.close()  # 이미 끊긴 연결을 닫다 나는 오류는 MyDB 가 삼킨다
         self.connection = await self._connect()
         version = await self.connection.fetch_value(
-            "SELECT 장부버전 FROM 주문계좌상태 WHERE 계좌식별자=:account", {"account": self.account})
+            "SELECT 장부버전 FROM mytrader_주문계좌상태 WHERE 계좌식별자=:account", {"account": self.account})
         await self.connection.rollback()
         return version
 
@@ -47,7 +47,7 @@ class OrderStore:
 
     async def load(self) -> dict | None:
         row = await self.connection.fetch_one(
-            "SELECT 장부버전, 저장내용 FROM 주문계좌상태 WHERE 계좌식별자=:account", {"account": self.account})
+            "SELECT 장부버전, 저장내용 FROM mytrader_주문계좌상태 WHERE 계좌식별자=:account", {"account": self.account})
         # 다음 쓰기가 오래된 읽기 트랜잭션을 이어받지 않는다.
         await self.connection.rollback()
         if row is None:
@@ -64,23 +64,23 @@ class OrderStore:
             await connection.begin()
             if self.version == 0:
                 await connection.execute(
-                    "INSERT INTO 주문계좌상태 (계좌식별자, 장부버전, 저장내용) VALUES (:account, 1, :payload)",
+                    "INSERT INTO mytrader_주문계좌상태 (계좌식별자, 장부버전, 저장내용) VALUES (:account, 1, :payload)",
                     {"account": self.account, "payload": payload})
             else:
                 changed = await connection.execute(
-                    "UPDATE 주문계좌상태 SET 장부버전=장부버전+1, 저장내용=:payload "
+                    "UPDATE mytrader_주문계좌상태 SET 장부버전=장부버전+1, 저장내용=:payload "
                     "WHERE 계좌식별자=:account AND 장부버전=:version",
                     {"payload": payload, "account": self.account, "version": self.version})
                 if changed != 1:
                     raise RuntimeError('다른 주문 관리자가 계좌 장부를 변경했습니다')
-            await connection.insert("주문일지", [{
+            await connection.insert("mytrader_주문일지", [{
                 "사건식별자": uuid4().hex, "계좌식별자": self.account, "주문요청식별자": request_id,
                 "사건종류": kind, "저장내용": json.dumps(details or {}, ensure_ascii=False)}])
             # 체결 행만 봐도 이 주문을 낸 이유를 알 수 있도록 주문 요청 때의 판단 근거를 함께 둔다.
             # code·side·recorded_at은 OrderManager._save가 넣은 값으로, 대시보드 집계용이다.
             details = details or {}
             decision = details.get('decision')
-            await connection.insert("주문체결", [{
+            await connection.insert("mytrader_주문체결", [{
                 "계좌식별자": self.account, "주문요청식별자": request_id, "체결식별자": execution[0],
                 "저장내용": json.dumps({'execution': execution, 'decision': decision,
                                     'code': details.get('code'), 'side': details.get('side'),

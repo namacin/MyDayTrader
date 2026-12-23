@@ -4,4 +4,7 @@ DB_HOST=127.0.0.1
 DB_PORT=3306
 DB_USER=
 DB_PASSWORD=
+# 주문 DB(주문 장부 mytrader_주문계좌상태 등, 예 trader_test_db)
 DB_NAME=
+# 시세 DB(수집 프로그램이 쓰는 일별주가정보·일별지수정보·종목마스터, 예 collectorapp). 비우면 DB_NAME 과 같다
+DB_OHLCV_NAME=

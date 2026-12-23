@@ -100,7 +100,7 @@
 | `[broker]`의 `name` | 고른 증권사. 키움(`"kiwoom"`)만 된다. 대시보드 설정 화면의 "증권사"에서 고르면 오는 `set_broker` 명령이 확인하고, 절이 없으면 더한다. 기록일 뿐이고 접속은 늘 키움이다. `[env_files]`의 `broker`(키 파일 위치)와 다른 것이다 | `settings.py`의 `save_broker`, `dashlink.py`의 `handle` |
 | `[env_files]`의 `broker` / `sys` | 증권사 키 파일 / 데이터베이스 설정 파일의 위치. 상대 경로는 `settings.toml`이 있는 폴더 기준이다 | 기본 `../.key_env`, `.sys_env` |
 | `.key_env` | 증권사 키 파일(`KIWOOM_ENVIRONMENT`, `KIWOOM_MOCK_APP_KEY` 등, 텔레그램 값). Git 에 넣지 않는다 | |
-| `.sys_env` | 데이터베이스(MariaDB) 접속 정보 파일(`DB_HOST`·`DB_PORT`·`DB_USER`·`DB_PASSWORD`·`DB_NAME`). 견본은 `.sys_env.example` | `settings.py`의 `database` |
+| `.sys_env` | 데이터베이스(MariaDB) 접속 정보 파일(`DB_HOST`·`DB_PORT`·`DB_USER`·`DB_PASSWORD`·`DB_NAME`(주문 DB)·`DB_OHLCV_NAME`(시세 DB)). 견본은 `.sys_env.example` | `settings.py`의 `database` |
 | `.env` 형식 | 한 줄에 `키=값` 하나씩 적는 파일 형식. 같은 이름이 환경변수에도 있으면 환경변수가 이긴다 | `settings.py`의 `read_env` |
 | 장 시각(`[market]`) | `open`(장중 관찰 시작)·`entry_start`~`entry_end`(신규 매수 허용)·`closing_auction_start`(장 마감 동시호가 시작)·`close`(이후 주문 차단) | `time_utils.py`의 `MARKET_TIME_DEFAULTS` |
 | `max_stocks` | 한 번에 매매할 종목 수. 구독 종목 수, 동시 보유·미체결 한도, 종목당 예산이 함께 바뀐다 | `settings.toml`의 `[trading]` |
@@ -166,7 +166,7 @@
 | 주문가능금액 | 계좌에서 지금 주문에 쓸 수 있는 돈 | 6단계 `account.json` |
 | 미체결 | 주문을 냈지만 아직 다 체결되지 않은 것 | |
 | 시장가 | 가격을 정하지 않고 지금 체결되는 가격에 사고파는 주문. `mytrader`의 주문은 모두 시장가다 | `docs/features.md` 5.2절 |
-| 주문 장부 | 주문·체결 상태를 DB 에 저장한 것(`주문계좌상태`·`주문일지`·`주문체결`). 프로그램을 다시 띄워도 이어 간다 | `trading/order_store.py`의 `OrderStore` |
+| 주문 장부 | 주문·체결 상태를 DB 에 저장한 것(주문 DB 의 `mytrader_주문계좌상태`·`mytrader_주문일지`·`mytrader_주문체결`). 프로그램을 다시 띄워도 이어 간다 | `trading/order_store.py`의 `OrderStore` |
 | 주문일지 | 주문 요청·결과·취소·체결을 사건마다 남긴 기록 | `trading/order_management.py`의 `SHOWN_KINDS` |
 | 대조 | 주문 장부와 키움 계좌의 실제 상태(보유·미체결)를 맞춰 보는 것. 15:30에 마지막으로 한다 | `order_management.py`의 `reconcile_order`, `day.py`의 `final_account_check` |
 | 계좌 잠금 | 같은 계좌로 프로그램이 둘 뜨지 못하게 DB 에 거는 잠금(`mytrader-<계좌>`). MyTrader 와 이름이 같아 둘을 함께 못 돌린다 | `db.py`의 `require_mytrader_stopped` |
